@@ -179,7 +179,7 @@ test('lobby assets and primary dialogs remain usable', async ({ page }, testInfo
       };
     })
   );
-  expect(headerActionStyles).toHaveLength(5);
+  expect(headerActionStyles).toHaveLength(6);
   expect(headerActionStyles[0].backgroundColor).not.toBe(headerActionStyles[1].backgroundColor);
   expect(new Set(headerActionStyles.slice(1).map(style => style.backgroundColor)).size).toBe(1);
   expect(new Set(headerActionStyles.map(style => style.height)).size).toBe(1);
@@ -187,7 +187,7 @@ test('lobby assets and primary dialogs remain usable', async ({ page }, testInfo
   const headerActionTitles = await (await conversationView(page)).locator('.header-action-btn').evaluateAll(buttons =>
     buttons.map(button => button.title)
   );
-  expect(headerActionTitles).toEqual(['New AI session', 'New group chat', 'Usage dashboard', 'New scheduled task', 'Settings']);
+  expect(headerActionTitles).toEqual(['New AI session', 'New group chat', '历史对话', 'New scheduled task', 'Usage dashboard', 'Settings']);
 
   const layout = await (await conversationView(page)).evaluate(() => ({
     bodyWidth: document.body.scrollWidth,

@@ -618,11 +618,11 @@ func (manager *SessionManager) List() []map[string]any {
 		items = append(items, session)
 	}
 	manager.mu.RUnlock()
-	sort.Slice(items, func(i, j int) bool { return items[i].StartTime < items[j].StartTime })
 	result := make([]map[string]any, 0, len(items))
 	for _, session := range items {
 		result = append(result, session.listItem())
 	}
+	sort.Slice(result, func(i, j int) bool { return numberInt64(result[i]["startTime"]) < numberInt64(result[j]["startTime"]) })
 	return result
 }
 
@@ -729,6 +729,7 @@ func (manager *SessionManager) Create(ctx context.Context, request CreateSession
 	manager.mu.Lock()
 	manager.sessions[id] = session
 	manager.mu.Unlock()
+	session.emit(map[string]any{"type": "session-created"})
 	if request.AutoStart {
 		// 空输入会启动首轮 Codex 回复，聊天记录中不产生一条用户消息。
 		if err := sendSessionControlled(ctx, session, sessionBootstrapInput(session)); err != nil {

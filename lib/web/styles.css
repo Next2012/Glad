@@ -19,15 +19,22 @@
         .session-groups-bar .session-group-signal.attention { color: #d38d00; }
         .session-groups-bar .session-group-signal.unread { color: #34c759; }
         .session-groups-toggle:focus-visible, .session-group-toggle:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
-        .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; }
-        .header-actions { display: flex; align-items: center; gap: 5px; margin-left: auto; }
-        .skill-hall-entry-btn { height: 36px; padding: 0 11px; border: 1px solid rgba(0,122,255,.38); border-radius: 10px; background: rgba(0,122,255,.12); color: var(--primary); display: inline-flex; align-items: center; justify-content: center; gap: 5px; font-size: 13px; font-weight: 800; cursor: pointer; flex-shrink: 0; }
-        .skill-hall-entry-btn.icon-only { width:36px; min-width:36px; padding:0; }
+        .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; container-type: inline-size; container-name: lobby-header; }
+        .header-actions { display: flex; align-items: center; width: 100%; min-width: 0; flex-wrap: nowrap; gap: 8px; }
+        .header-action-group { display: inline-flex; align-items: center; gap: 5px; flex-shrink: 0; }
+        .header-action-group-sessions { margin-left: auto; padding-left: 8px; border-left: 1px solid var(--line); }
+        .header-action-group-utility { padding-left: 8px; border-left: 1px solid var(--line); }
+        .skill-hall-entry-btn { height: 36px; padding: 0 11px; border: 1px solid rgba(0,122,255,.38); border-radius: 10px; background: rgba(0,122,255,.12); color: var(--primary); display: inline-flex; align-items: center; justify-content: center; gap: 5px; font-size: 13px; font-weight: 800; cursor: pointer; flex-shrink: 0; box-sizing: border-box; }
+        .skill-hall-entry-btn.icon-only { width: 36px; min-width: 36px; padding: 0; }
         .skill-hall-entry-btn:active { background: rgba(0,122,255,.22); transform: scale(.97); }
         .skill-hall-entry-btn:disabled { border-color: rgba(142,142,147,.25); background: rgba(142,142,147,.1); color: var(--text-dim); cursor: not-allowed; transform: none; }
-        .header-action-btn { height: 36px; min-width: 36px; padding: 0 10px; border: 0; border-radius: 10px; background: var(--primary); color: #fff; display: inline-flex; align-items: center; justify-content: center; gap: 3px; font-size: 13px; font-weight: 750; line-height: 1; white-space: nowrap; cursor: pointer; flex-shrink: 0; }
+        .header-action-btn { height: 36px; min-width: 36px; padding: 0 10px; border: 1px solid transparent; border-radius: 10px; background: var(--primary); color: #fff; display: inline-flex; align-items: center; justify-content: center; gap: 3px; font-size: 13px; font-weight: 750; line-height: 1; white-space: nowrap; cursor: pointer; flex-shrink: 0; box-sizing: border-box; }
         .header-action-btn.icon-only { width: 36px; padding: 0; }
-        .header-action-btn:active { background: #0062cc; transform: scale(.97); }
+        .header-action-btn.primary:active { background: #0062cc; transform: scale(.97); }
+        .header-action-btn:not(.primary):active { transform: scale(.97); }
+        @media (max-width: 360px) {
+            #lobby { padding-left: 14px; padding-right: 14px; }
+        }
         .btn-retry { background: #333; color: #fff; border: none; padding: 8px 16px; border-radius: 20px; margin-top: 10px; cursor: pointer; }
         .session-card { background: var(--card-bg); border-radius: 12px; padding: 12px 16px 8px; margin-bottom: 12px; display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 10px; row-gap: 0; align-items: center; position: relative; }
         #sessions-list .session-card { touch-action: pan-y; -webkit-touch-callout: none; user-select: none; }
@@ -910,8 +917,12 @@ html.visual-viewport #terminal-controls { max-height: min(620px, calc(var(--app-
     #lobby-view { display: flex !important; width: min(var(--sidebar-w), calc(100vw - 484px)); flex: 0 0 min(var(--sidebar-w), calc(100vw - 484px)); border-right: 1px solid var(--line); background: var(--bg); }
     #lobby { --lobby-top-inset: 18px; width: 100%; padding: 18px 14px; }
     #lobby-view .header { margin-bottom: 18px; }
-    #lobby-view .header-actions { gap: 3px; }
-    #lobby-view .header-action-btn.icon-only { width: 34px; min-width: 34px; }
+    #lobby-view .header-actions { gap: 7px; }
+    #lobby-view .header-action-group { gap: 4px; }
+    #lobby-view .header-action-group-sessions,
+    #lobby-view .header-action-group-utility { padding-left: 7px; }
+    #lobby-view .skill-hall-entry-btn.icon-only,
+    #lobby-view .header-action-btn.icon-only { width: 34px; min-width: 34px; height: 34px; }
     #lobby-view .header-action-btn:not(.icon-only) { width: auto; min-width: 0; padding: 0 8px; font-size: 13px; }
     #lobby-view .header-action-btn:not(.icon-only) span:first-child { font-size: 18px; }
     #sidebar-resizer { display: block; width: 4px; flex: 0 0 4px; cursor: col-resize; background: var(--line); touch-action: none; transition: background .15s; }
@@ -922,6 +933,27 @@ html.visual-viewport #terminal-controls { max-height: min(620px, calc(var(--app-
     .session-card.selected .active-session-dot { position: absolute; top: 7px; right: 7px; display: block; width: 9px; height: 9px; border: 2px solid var(--card-bg); border-radius: 50%; background: #34c759; box-shadow: 0 0 0 1px rgba(52,199,89,.25); pointer-events: none; }
     body.tile-mode #lobby-view, body.tile-mode #sidebar-resizer { display: none !important; }
     body.tile-mode #detail-pane { width: 100%; flex: 1 1 100%; }
+}
+
+@container lobby-header (max-width: 300px) {
+    #lobby-view .header-actions { gap: 4px; }
+    #lobby-view .header-action-group { gap: 3px; }
+    #lobby-view .header-action-group-sessions,
+    #lobby-view .header-action-group-utility { padding-left: 5px; }
+    #lobby-view .skill-hall-entry-btn.icon-only,
+    #lobby-view .header-action-btn.icon-only { width: 34px; min-width: 34px; height: 34px; border-radius: 10px; }
+}
+
+@container lobby-header (max-width: 269px) {
+    #lobby-view .header-actions { gap: 3px; }
+    #lobby-view .header-action-group { gap: 2px; }
+    #lobby-view .header-action-group-sessions,
+    #lobby-view .header-action-group-utility { padding-left: 4px; }
+    #lobby-view .skill-hall-entry-btn.icon-only,
+    #lobby-view .header-action-btn.icon-only { width: 32px; min-width: 32px; height: 32px; border-radius: 9px; }
+    #lobby-view .skill-hall-entry-btn .action-icon,
+    #lobby-view .header-action-btn .action-icon,
+    #lobby-view .header-action-btn svg { width: 17px; height: 17px; }
 }
 
 @media (max-width: 919px) {

@@ -12,6 +12,8 @@ import (
 type codexThreadQuery struct {
 	Cursor, Search, Sort string
 	AllDirectories       bool
+	WorkingDirectory     string
+	Limit                int
 }
 
 // Keep list requests metadata-only; searching and pagination belong to Codex's
@@ -28,11 +30,14 @@ func (provider *CodexProvider) listThreadPage(ctx context.Context, query codexTh
 		"cursor": nil, "limit": 40, "sortKey": sortKey,
 		"sortDirection": "desc", "archived": false,
 	}
+	if query.Limit > 0 {
+		params["limit"] = min(query.Limit, 100)
+	}
 	if query.Cursor != "" {
 		params["cursor"] = query.Cursor
 	}
 	if !query.AllDirectories {
-		params["cwd"] = provider.session.WorkingDirectory
+		params["cwd"] = firstNonEmpty(query.WorkingDirectory, provider.session.WorkingDirectory)
 	}
 	if search := strings.TrimSpace(query.Search); search != "" {
 		params["searchTerm"] = search

@@ -369,14 +369,14 @@ func (server *Server) recreateRoomMember(ctx context.Context, member RoomMemberR
 	if err != nil {
 		return nil, err
 	}
-	finishRecovery := session.beginConversationRecovery()
-	defer finishRecovery()
 	server.rooms.trackOperationSession(runtimeID, session.ID)
 	cleanup := func(err error) (*Session, error) {
 		server.sessions.Delete(context.Background(), session.ID)
 		return nil, err
 	}
 	if fork {
+		finishRecovery := session.beginConversationRecovery()
+		defer finishRecovery()
 		provider, ok := session.Provider.(ForkProvider)
 		if !ok {
 			return cleanup(errors.New("provider fork is not supported"))
@@ -409,22 +409,10 @@ func (server *Server) recreateRoomMember(ctx context.Context, member RoomMemberR
 		}
 		return session, nil
 	}
-	provider, ok := session.Provider.(ResumeProvider)
-	if !ok {
-		return cleanup(errors.New("provider resume is not supported"))
-	}
-	if member.ToolKey == "claude-code" {
-		messages, historyErr := readClaudeTranscriptFile(member.WorkingDirectory, member.NativeConversationID)
-		if historyErr != nil {
-			return cleanup(errors.New("Claude conversation history is unavailable"))
-		}
-		if err := provider.Resume(ctx, member.NativeConversationID); err != nil {
-			return cleanup(err)
-		}
-		session.replaceClaudeConversation(messages)
-	} else if err := provider.Resume(ctx, member.NativeConversationID); err != nil {
+	if err := server.resumeSessionByNativeID(ctx, session, member.NativeConversationID); err != nil {
 		return cleanup(err)
 	}
+
 	return session, nil
 }
 

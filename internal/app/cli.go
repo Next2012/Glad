@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"syscall"
 )
@@ -38,7 +39,7 @@ func Run(args []string, version string, assets fs.FS) error {
 		}
 	}
 
-	directory, port, err := parseWebArgs(args)
+	directory, port, restoreSessions, err := parseWebArgs(args)
 	if err != nil {
 		return err
 	}
@@ -57,37 +58,51 @@ func Run(args []string, version string, assets fs.FS) error {
 	if err != nil {
 		return fmt.Errorf("initialize server: %w", err)
 	}
+	server.EnableSessionRestore(restoreSessions)
 	if err := server.Run(ctx); err != nil {
 		return fmt.Errorf("server failed: %w", err)
 	}
 	return nil
 }
 
-func parseWebArgs(args []string) (string, int, error) {
+func parseWebArgs(args []string) (string, int, bool, error) {
 	directory, port := ".", 3000
+	restoreSessions := true
 	for index := 0; index < len(args); index++ {
 		switch args[index] {
+		case "--restore-sessions":
+			restoreSessions = true
+		case "--no-restore-sessions":
+			restoreSessions = false
 		case "-p", "--port":
 			if index+1 >= len(args) {
-				return "", 0, fmt.Errorf("%s requires a port", args[index])
+				return "", 0, false, fmt.Errorf("%s requires a port", args[index])
 			}
 			index++
 			port = atoiDefault(args[index], 0)
 			if port < 1 || port > 65535 {
-				return "", 0, fmt.Errorf("invalid port: %s", args[index])
+				return "", 0, false, fmt.Errorf("invalid port: %s", args[index])
 			}
 		default:
+			if strings.HasPrefix(args[index], "--restore-sessions=") {
+				value, err := strconv.ParseBool(strings.TrimPrefix(args[index], "--restore-sessions="))
+				if err != nil {
+					return "", 0, false, fmt.Errorf("invalid restore-sessions value: %s", args[index])
+				}
+				restoreSessions = value
+				continue
+			}
 			if strings.HasPrefix(args[index], "--port=") {
 				port = atoiDefault(strings.TrimPrefix(args[index], "--port="), 0)
 				continue
 			}
 			if strings.HasPrefix(args[index], "-") {
-				return "", 0, fmt.Errorf("unknown option: %s", args[index])
+				return "", 0, false, fmt.Errorf("unknown option: %s", args[index])
 			}
 			directory = args[index]
 		}
 	}
-	return directory, port, nil
+	return directory, port, restoreSessions, nil
 }
 
 func runTools(args []string) error {

@@ -10,8 +10,11 @@
 .session-actions .btn-join { min-height: 34px; padding: 6px 12px; border-radius: 9px; background: color-mix(in srgb, var(--primary) 12%, var(--surface)); }
 .session-actions .serverchan-toggle { width: 32px; height: 32px; }
 .session-info .session-name { font-size: 14px; }
-.header-actions .header-action-btn:not(:first-child) { background: var(--surface-raised); color: var(--text-dim); border: 1px solid var(--line); }
-.header-actions .header-action-btn:not(:first-child):hover { background: var(--surface-soft); color: var(--primary); }
+.header-action-btn.primary { background: var(--primary); color: #fff; border: 1px solid transparent; }
+.header-action-btn.primary:hover { filter: brightness(1.06); }
+.header-action-btn:not(.primary) { background: var(--surface-raised); color: var(--text-dim); border: 1px solid var(--line); }
+.header-action-btn:not(.primary):hover { background: var(--surface-soft); color: var(--primary); }
+.header-action-btn:not(.primary).active { background: color-mix(in srgb, var(--primary) 16%, var(--surface)); color: var(--primary); border-color: color-mix(in srgb, var(--primary) 45%, var(--line)); }
 .timer-count-badge { color: var(--primary); background: color-mix(in srgb, var(--primary) 10%, var(--surface)); }
 
 #cmd-input { font-family: inherit; border-radius: 14px; }

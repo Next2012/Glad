@@ -16,7 +16,8 @@
     <link rel="stylesheet" href="workspace-tabs.css">
     <link rel="stylesheet" href="conversation-ui.css">
     <link rel="stylesheet" href="antigravity-subagents.css">
-<link rel="stylesheet" href="settings-pages.css">
+    <link rel="stylesheet" href="settings-pages.css">
+    <link rel="stylesheet" href="lobby-history.css">
 </head>
 <body>
     <div id="pwa-top-edge" aria-hidden="true"></div>
@@ -61,30 +62,37 @@
     <div id="lobby-view" class="view active">
         <div id="lobby">
             <div class="header">
-                <button id="skill-hall-button" class="skill-hall-entry-btn icon-only" type="button" disabled
-                    onclick="openSkillHall()" title="Skill暂不可用" aria-label="Skill暂不可用">
-                    <svg class="action-icon" aria-hidden="true"><use href="#icon-skills"></use></svg>
-                </button>
                 <div class="header-actions">
-                    <button class="header-action-btn icon-only" onclick="showToolModal()" title="New AI session" aria-label="New AI session"><svg class="action-icon" aria-hidden="true"><use href="#icon-session-add"></use></svg></button>
-                    <button class="header-action-btn icon-only" onclick="createRoomFromLobby()" title="New group chat" aria-label="New group chat"><svg class="action-icon" aria-hidden="true"><use href="#icon-group"></use></svg></button>
-                    <button id="usage-dashboard-button" class="header-action-btn icon-only" type="button"
-                        onclick="showUsageSourceModal()" title="Usage dashboard" aria-label="Usage dashboard">
-                        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                            <path d="M4 19V10"></path><path d="M10 19V5"></path><path d="M16 19v-7"></path><path d="M22 19V2"></path>
-                        </svg>
-                    </button>
-                    <button id="schedule-create-button" class="header-action-btn icon-only" type="button"
-                        onclick="showScheduleModal()" title="New scheduled task" aria-label="New scheduled task">
-                        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-calendar"></use></svg>
-                    </button>
-                    <button id="app-settings-button" class="header-action-btn icon-only" type="button"
-                        onclick="openSettings()" title="Settings" aria-label="Settings">
-                        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                            <circle cx="12" cy="12" r="3"></circle>
-                            <path d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06-2.83 2.83-.06-.06A1.7 1.7 0 0 0 15 19.4a1.7 1.7 0 0 0-1 .6 1.7 1.7 0 0 0-.4 1.1V21h-4v-.1A1.7 1.7 0 0 0 8.6 19.4a1.7 1.7 0 0 0-1.88.34l-.06.06-2.83-2.83.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-.6-1 1.7 1.7 0 0 0-1.1-.4H3v-4h.1A1.7 1.7 0 0 0 4.6 8.6a1.7 1.7 0 0 0-.34-1.88l-.06-.06 2.83-2.83.06.06A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-.6 1.7 1.7 0 0 0 .4-1.1V3h4v.1A1.7 1.7 0 0 0 15.4 4.6a1.7 1.7 0 0 0 1.88-.34l.06-.06 2.83 2.83-.06.06A1.7 1.7 0 0 0 19.4 9c.1.37.31.7.6 1 .3.25.67.39 1.1.4h.1v4h-.1a1.7 1.7 0 0 0-1.7.6z"></path>
-                        </svg>
-                    </button>
+                    <div class="header-action-group header-action-group-skills" role="group" aria-label="技能">
+                        <button id="skill-hall-button" class="skill-hall-entry-btn icon-only" type="button" disabled
+                            onclick="openSkillHall()" title="Skill暂不可用" aria-label="Skill暂不可用">
+                            <svg class="action-icon" aria-hidden="true"><use href="#icon-skills"></use></svg>
+                        </button>
+                    </div>
+                    <div class="header-action-group header-action-group-sessions" role="group" aria-label="会话与任务">
+                        <button class="header-action-btn primary icon-only" type="button" onclick="showToolModal()" title="New AI session" aria-label="New AI session"><svg class="action-icon" aria-hidden="true"><use href="#icon-session-add"></use></svg></button>
+                        <button class="header-action-btn icon-only" type="button" onclick="createRoomFromLobby()" title="New group chat" aria-label="New group chat"><svg class="action-icon" aria-hidden="true"><use href="#icon-group"></use></svg></button>
+                        <button id="history-sessions-button" class="header-action-btn icon-only" type="button" onclick="openLobbyHistory()" title="历史对话" aria-label="历史对话" aria-pressed="false"><svg class="action-icon" aria-hidden="true"><use href="#icon-resume"></use></svg></button>
+                        <button id="schedule-create-button" class="header-action-btn icon-only" type="button"
+                            onclick="showScheduleModal()" title="New scheduled task" aria-label="New scheduled task">
+                            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-calendar"></use></svg>
+                        </button>
+                    </div>
+                    <div class="header-action-group header-action-group-utility" role="group" aria-label="统计与设置">
+                        <button id="usage-dashboard-button" class="header-action-btn icon-only" type="button"
+                            onclick="showUsageSourceModal()" title="Usage dashboard" aria-label="Usage dashboard">
+                            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M4 19V10"></path><path d="M10 19V5"></path><path d="M16 19v-7"></path><path d="M22 19V2"></path>
+                            </svg>
+                        </button>
+                        <button id="app-settings-button" class="header-action-btn icon-only" type="button"
+                            onclick="openSettings()" title="Settings" aria-label="Settings">
+                            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                <circle cx="12" cy="12" r="3"></circle>
+                                <path d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06-2.83 2.83-.06-.06A1.7 1.7 0 0 0 15 19.4a1.7 1.7 0 0 0-1 .6 1.7 1.7 0 0 0-.4 1.1V21h-4v-.1A1.7 1.7 0 0 0 8.6 19.4a1.7 1.7 0 0 0-1.88.34l-.06.06-2.83-2.83.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-.6-1 1.7 1.7 0 0 0-1.1-.4H3v-4h.1A1.7 1.7 0 0 0 4.6 8.6a1.7 1.7 0 0 0-.34-1.88l-.06-.06 2.83-2.83.06.06A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-.6 1.7 1.7 0 0 0 .4-1.1V3h4v.1A1.7 1.7 0 0 0 15.4 4.6a1.7 1.7 0 0 0 1.88-.34l.06-.06 2.83 2.83-.06.06A1.7 1.7 0 0 0 19.4 9c.1.37.31.7.6 1 .3.25.67.39 1.1.4h.1v4h-.1a1.7 1.7 0 0 0-1.7.6z"></path>
+                            </svg>
+                        </button>
+                    </div>
                 </div>
             </div>
             <div class="lobby-tabs">
@@ -92,6 +100,7 @@
                 <button id="lobby-tab-rooms" class="lobby-tab" onclick="switchLobbyTab('rooms')" title="Group chats">Groups</button>
                 <button id="lobby-tab-schedules" class="lobby-tab" onclick="switchLobbyTab('schedules')" title="Scheduled tasks">Tasks</button>
             </div>
+            <div id="lobby-restore-banner" class="lobby-restore-banner" role="status" aria-live="polite" hidden></div>
             <div id="sessions-list">
                 <p style="color:#888; text-align:center; margin-top:50px;">Loading sessions...</p>
             </div>
@@ -272,6 +281,54 @@
             </div>
         </main>
     </div>
+
+    <!-- Lobby History View -->
+    <section id="lobby-history-view" class="view" aria-label="历史会话">
+        <header class="lobby-history-nav">
+            <button id="lobby-history-back-btn" class="lobby-history-back-btn" type="button" onclick="closeLobbyHistory()" aria-label="返回大厅">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"></polyline></svg>
+                <span>返回大厅</span>
+            </button>
+            <div class="lobby-history-nav-title">
+                <h2>历史会话</h2>
+                <span id="lobby-history-restored-badge" class="lobby-history-restored-badge" hidden aria-live="polite"></span>
+            </div>
+            <div class="lobby-history-nav-actions">
+                <button id="lobby-history-refresh-btn" class="icon-btn lobby-history-refresh-btn" type="button" onclick="refreshLobbyHistory()" title="刷新历史会话" aria-label="刷新历史会话">
+                    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7"></path><polyline points="21 3 21 9 15 9"></polyline></svg>
+                </button>
+            </div>
+        </header>
+        <div class="lobby-history-controls">
+            <div id="lobby-history-tool-tabs" class="lobby-history-tool-tabs" role="tablist" aria-label="选择 CLI 类型"></div>
+            <div class="lobby-history-filter-row">
+                <div class="lobby-history-date-presets" role="group" aria-label="日期范围">
+                    <button type="button" class="lobby-history-chip active" data-date-preset="all">全部日期</button>
+                    <button type="button" class="lobby-history-chip" data-date-preset="today">今天</button>
+                    <button type="button" class="lobby-history-chip" data-date-preset="7d">近7天</button>
+                    <button type="button" class="lobby-history-chip" data-date-preset="30d">近30天</button>
+                </div>
+                <div class="lobby-history-date-picker-wrap">
+                    <input id="lobby-history-date-input" class="lobby-history-date-input" type="date" aria-label="按指定日期筛选" title="按指定日期筛选">
+                    <button id="lobby-history-date-clear" class="lobby-history-date-clear" type="button" hidden title="清除指定日期" aria-label="清除指定日期">×</button>
+                </div>
+            </div>
+            <div class="lobby-history-search-row">
+                <div class="lobby-history-search-wrap">
+                    <input id="lobby-history-search" class="lobby-history-search" type="search" placeholder="搜索标题、摘要或目录…" aria-label="搜索历史会话">
+                </div>
+                <label class="lobby-history-scope-toggle">
+                    <input id="lobby-history-scope-all" type="checkbox">
+                    <span>全部目录</span>
+                </label>
+            </div>
+        </div>
+        <main id="lobby-history-body" class="lobby-history-body" aria-live="polite">
+            <div id="lobby-history-status" class="lobby-history-status" role="status" hidden></div>
+            <div id="lobby-history-list" class="lobby-history-list"></div>
+            <div id="lobby-history-footer" class="lobby-history-footer" hidden></div>
+        </main>
+    </section>
 
     <!-- Terminal View -->
     <div id="terminal-view" class="view">
@@ -798,6 +855,7 @@
     <script defer src="terminal-scroll.js"></script>
     <script defer src="git.js"></script>
     <script defer src="usage.js"></script>
+    <script defer src="lobby-history.js"></script>
     <script defer src="view-lifecycle.js"></script>
     <script defer src="workspace-tabs.js"></script>
     <script defer src="embed.js"></script>

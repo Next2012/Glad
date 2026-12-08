@@ -86,6 +86,7 @@ type AntigravityProvider struct {
 	switchCancel        context.CancelFunc
 	closed              bool
 	ready               bool
+	historyOnly         bool // Metadata probe: initialize ACP without creating a conversation.
 	turnError           error
 	turnCancelled       bool
 	settleTimer         *time.Timer
@@ -127,9 +128,11 @@ func (p *AntigravityProvider) start(ctx context.Context) error {
 		p.mu.Unlock()
 		return nil
 	}
-	if err := p.preparePermissionProfileLocked(); err != nil {
-		p.mu.Unlock()
-		return err
+	if !p.historyOnly {
+		if err := p.preparePermissionProfileLocked(); err != nil {
+			p.mu.Unlock()
+			return err
+		}
 	}
 	restore := firstNonEmpty(p.nativeID, stringValue(p.options["resume"]))
 	p.generation++
@@ -190,6 +193,11 @@ func (p *AntigravityProvider) start(ctx context.Context) error {
 	p.mu.Lock()
 	p.capabilities = mapValue(initialized["agentCapabilities"])
 	p.metadata = mapValue(firstNonNil(p.capabilities["_meta"], initialized["_meta"]))
+	if p.historyOnly {
+		p.ready = true
+		p.mu.Unlock()
+		return nil
+	}
 	p.mu.Unlock()
 	params, err := p.openParams(restore)
 	if err != nil {

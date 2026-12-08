@@ -15,26 +15,31 @@ import (
 	"path"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/coder/websocket"
 )
 
 type Server struct {
-	baseDir       string
-	port          int
-	http          *http.Server
-	sessions      *SessionManager
-	config        *ConfigStore
-	attachments   *AttachmentStore
-	schedules     *ScheduleStore
-	notifications *NotificationService
-	usage         *UsageService
-	skillhub      *SkillHubService
-	rooms         *RoomManager
-	assets        fs.FS
-	staticAssets  staticAssetCache
-	sharing       *WorkbenchSharing
+	restoreSessions  bool
+	sessionRestore   *sessionRestoreState
+	historyProbes    lobbyHistoryProbes
+	historyRestoreMu sync.Mutex
+	baseDir          string
+	port             int
+	http             *http.Server
+	sessions         *SessionManager
+	config           *ConfigStore
+	attachments      *AttachmentStore
+	schedules        *ScheduleStore
+	notifications    *NotificationService
+	usage            *UsageService
+	skillhub         *SkillHubService
+	rooms            *RoomManager
+	assets           fs.FS
+	staticAssets     staticAssetCache
+	sharing          *WorkbenchSharing
 }
 
 func NewServer(baseDir string, port int, assets fs.FS) (*Server, error) {
@@ -105,6 +110,7 @@ func (server *Server) Run(ctx context.Context) error {
 	}
 	server.sessions.mcpExecutable, _ = os.Executable()
 	server.sessions.mcpURL = fmt.Sprintf("http://127.0.0.1:%d", listener.Addr().(*net.TCPAddr).Port)
+	server.startSessionRestore(runCtx)
 	server.usage.Start(runCtx)
 	server.notifications.Start(runCtx)
 	server.rooms.Start(runCtx)
@@ -118,9 +124,11 @@ func (server *Server) Run(ctx context.Context) error {
 		_ = server.http.Shutdown(shutdownCtx)
 		server.usage.Stop()
 		server.schedules.Stop()
+		server.freezeSessionSnapshot()
 		server.sharing.Stop(shutdownCtx)
 		server.rooms.Stop()
 		server.notifications.Close()
+		server.closeHistoryProbes(shutdownCtx)
 		server.sessions.Close(shutdownCtx)
 	}()
 
@@ -145,6 +153,8 @@ func (server *Server) registerRoutes(mux *http.ServeMux) {
 		respondJSON(writer, http.StatusOK, map[string]any{
 			"defaultWorkingDirectory": server.baseDir,
 			"version":                 buildVersion,
+			"restoreSessions":         server.restoreSessions,
+			"restoreStatus":           server.restoreSnapshotStatus(),
 		})
 	})
 	mux.HandleFunc("GET /api/tools", func(writer http.ResponseWriter, request *http.Request) {
@@ -182,6 +192,7 @@ func (server *Server) registerRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("DELETE /api/sessions/{id}/attachments/files/uploads/{uploadId}", server.deleteUpload)
 	mux.HandleFunc("DELETE /api/sessions/{id}/attachments/files/{attachmentId}", server.deleteAttachment)
 	mux.HandleFunc("GET /ws", server.websocket)
+	server.registerLobbyHistoryRoutes(mux)
 	server.registerProviderRoutes(mux)
 	server.registerAntigravityRoutes(mux)
 	server.registerWorkspaceRoutes(mux)

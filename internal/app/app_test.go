@@ -22,7 +22,7 @@ import (
 )
 
 func TestParseWebArgsAcceptsDirectoryBeforePort(t *testing.T) {
-	directory, port, err := parseWebArgs([]string{".", "--port", "3001"})
+	directory, port, _, err := parseWebArgs([]string{".", "--port", "3001"})
 	if err != nil || directory != "." || port != 3001 {
 		t.Fatalf("unexpected parse: %q %d %v", directory, port, err)
 	}

@@ -226,7 +226,7 @@ func (p *AntigravityProvider) Resume(ctx context.Context, id string) error {
 func (p *AntigravityProvider) historyIdentityLocked() map[string]any {
 	return map[string]any{"nativeConversationId": nilIfEmpty(p.nativeID), "antigravitySessionId": nilIfEmpty(p.nativeID), "threadId": nilIfEmpty(p.nativeID)}
 }
-func (p *AntigravityProvider) listSessions(ctx context.Context, cursor string, allDirectories bool) ([]map[string]any, string, error) {
+func (p *AntigravityProvider) listSessions(ctx context.Context, cursor string, allDirectories bool, workingDirectory ...string) ([]map[string]any, string, error) {
 	if err := p.Start(ctx); err != nil {
 		return nil, "", err
 	}
@@ -240,6 +240,9 @@ func (p *AntigravityProvider) listSessions(ctx context.Context, cursor string, a
 	params := map[string]any{}
 	if !allDirectories {
 		params["cwd"] = p.session.WorkingDirectory
+		if len(workingDirectory) > 0 && workingDirectory[0] != "" {
+			params["cwd"] = workingDirectory[0]
+		}
 	}
 	if cursor != "" {
 		params["cursor"] = cursor
@@ -269,7 +272,7 @@ func (p *AntigravityProvider) listSessions(ctx context.Context, cursor string, a
 	p.mu.Unlock()
 	return items, stringValue(result["nextCursor"]), nil
 }
-func (p *AntigravityProvider) preview(ctx context.Context, id string) ([]map[string]any, error) {
+func (p *AntigravityProvider) preview(ctx context.Context, id string, workingDirectory ...string) ([]map[string]any, error) {
 	// A separate native process isolates session/load's active-conversation side
 	// effect from the live process, even while the live turn is running.
 	p.mu.Lock()
@@ -281,10 +284,14 @@ func (p *AntigravityProvider) preview(ctx context.Context, id string) ([]map[str
 	delete(options, "effort")
 	delete(options, "mode")
 	session := newSession(newUUID(), "Antigravity preview", "antigravity-structured", p.session.Tool, p.session.WorkingDirectory)
+	if len(workingDirectory) > 0 && workingDirectory[0] != "" {
+		session.WorkingDirectory = workingDirectory[0]
+	}
 	session.environment = environment
 	probe := NewAntigravityProvider(session, options)
 	session.Provider = probe
 	defer session.cancel()
+	defer probe.cleanupPermissionProfile()
 	defer probe.Close(context.Background())
 	if err := probe.Start(ctx); err != nil {
 		return nil, err

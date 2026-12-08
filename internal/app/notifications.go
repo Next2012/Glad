@@ -433,6 +433,7 @@ func (server *Server) clearServerChan(w http.ResponseWriter, r *http.Request) {
 	for _, session := range server.sessions.sessions {
 		session.mu.Lock()
 		session.ServerChanNotificationEnabled = false
+		session.publishLocked(map[string]any{"type": "notification-settings"})
 		session.mu.Unlock()
 	}
 	server.sessions.mu.RUnlock()
@@ -498,6 +499,7 @@ func (server *Server) enableServerChan(w http.ResponseWriter, r *http.Request) {
 	}
 	session.mu.Lock()
 	session.ServerChanNotificationEnabled = enabled
+	session.publishLocked(map[string]any{"type": "notification-settings"})
 	session.mu.Unlock()
 	respondJSON(
 		w,
