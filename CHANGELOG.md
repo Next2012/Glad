@@ -10,6 +10,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.18.0] - 2026-12-08
+
+### Added
+
+- Automatically restore the previous project's Codex, Claude Code, and Antigravity sessions on startup, preserving names, options, and notification settings. Show restoration progress in the lobby and allow opting out with `--no-restore-sessions`.
+- Browse native conversation history from the lobby with tool, date, search, and directory filters, read-only previews, pagination, and continuous restoration of multiple conversations.
+
+### Changed
+
+- Organize lobby header actions into skills, sessions and tasks, and statistics and settings groups, with responsive sizing for narrow sidebars and mobile screens.
+- Share native conversation restoration between lobby history, startup recovery, and group member recovery, including Claude transcript hydration.
+
+### Fixed
+
+- Publish notification setting changes so persisted session snapshots stay current.
+- Reuse already restored conversations and clean up failed restorations and idle history probes.
+
 ## [2.17.0] - 2026-11-28
 
 ### Added
