@@ -117,31 +117,7 @@ func (manager *RoomManager) CallMCP(ctx context.Context, caller *Session, tool s
 	if err != nil {
 		return nil, err
 	}
-	var result map[string]any
-	switch tool {
-	case "room_members":
-		members := []map[string]any{}
-		for _, m := range room.Members {
-			item := map[string]any{"memberId": m.ID, "name": manager.sessions.memberName(m), "sessionId": m.RuntimeSessionID, "conversationId": m.NativeConversationID, "left": m.LeftAt != 0, "isSupervisor": m.ID == room.SupervisorMemberID, "available": false}
-			if session := manager.sessions.Get(m.RuntimeSessionID); session != nil && m.LeftAt == 0 {
-				session.mu.RLock()
-				item["status"] = session.StatusValue
-				item["pendingPermissionCount"] = len(session.Permissions)
-				item["pendingQuestionCount"] = session.State["pendingQuestionCount"]
-				session.mu.RUnlock()
-				item["available"] = true
-				item["canAccept"], item["readinessReason"] = sessionCanAccept(session)
-			}
-			members = append(members, item)
-		}
-		result = map[string]any{"success": true, "members": members, "readScope": "current group membership grants shared history read access"}
-	case "room_references":
-		result, err = manager.referenceGraph(ctx, room, args)
-	case "room_turns", "room_turn_details":
-		result, err = manager.queryRoomTurns(ctx, room, tool, args)
-	default:
-		return nil, errors.New("Unknown group tool")
-	}
+	result, err := manager.callReadOnlyRoom(ctx, room, tool, args)
 	if err != nil {
 		return nil, err
 	}
@@ -382,4 +358,81 @@ func sortRoomQueryTurns(items []roomQueryTurn) {
 		}
 		return items[i].turn.CreatedAt < items[j].turn.CreatedAt
 	})
+}
+
+func (manager *RoomManager) callReadOnlyRoom(ctx context.Context, room RoomRecord, tool string, args map[string]any) (map[string]any, error) {
+	var err error
+	var result map[string]any
+	switch tool {
+	case "room_members":
+		members := []map[string]any{}
+		for _, m := range room.Members {
+			item := map[string]any{"memberId": m.ID, "name": manager.sessions.memberName(m), "sessionId": m.RuntimeSessionID, "conversationId": m.NativeConversationID, "left": m.LeftAt != 0, "isSupervisor": m.ID == room.SupervisorMemberID, "available": false}
+			if session := manager.sessions.Get(m.RuntimeSessionID); session != nil && m.LeftAt == 0 {
+				session.mu.RLock()
+				item["status"] = session.StatusValue
+				item["pendingPermissionCount"] = len(session.Permissions)
+				item["pendingQuestionCount"] = session.State["pendingQuestionCount"]
+				session.mu.RUnlock()
+				item["available"] = true
+				item["canAccept"], item["readinessReason"] = sessionCanAccept(session)
+			}
+			members = append(members, item)
+		}
+		result = map[string]any{"success": true, "members": members, "readScope": "current group membership grants shared history read access"}
+	case "room_references":
+		result, err = manager.referenceGraph(ctx, room, args)
+	case "room_turns", "room_turn_details":
+		result, err = manager.queryRoomTurns(ctx, room, tool, args)
+	default:
+		return nil, errors.New("Unknown group tool")
+	}
+	if err != nil {
+		return nil, err
+	}
+	return result, nil
+}
+
+func sharedRoomMCPTools() []map[string]any {
+	tools := roomMCPTools()
+	for _, tool := range tools {
+		schema := mapValue(tool["inputSchema"])
+		mapValue(schema["properties"])["roomId"] = map[string]any{"type": "string", "description": "Optional; must identify the shared group."}
+		required := []string{}
+		if tool["name"] == "room_references" {
+			required = append(required, "entryId")
+		}
+		schema["required"] = required
+	}
+	return tools
+}
+
+// CallSharedRoomMCP exposes only the five read-only group queries. It never
+// creates a synthetic session and cannot enter Supervisor control dispatch.
+func (manager *RoomManager) CallSharedRoomMCP(ctx context.Context, roomID, tool string, args map[string]any) (map[string]any, error) {
+	if err := validateGladArguments(tool, args, sharedRoomMCPTools()); err != nil {
+		return nil, err
+	}
+	if supplied := stringValue(args["roomId"]); supplied != "" && supplied != roomID {
+		return nil, errors.New("Access to another group is forbidden")
+	}
+	room, err := manager.store.Get(roomID)
+	if err != nil {
+		return nil, err
+	}
+	if room.MCPShare == nil || !room.MCPShare.Enabled {
+		return nil, errors.New("Group sharing is disabled")
+	}
+	if tool == "list_rooms" {
+		return map[string]any{"success": true, "rooms": []map[string]any{{"roomId": room.ID, "historyId": room.ID, "name": room.Name}}}, nil
+	}
+	result, err := manager.callReadOnlyRoom(ctx, room, tool, args)
+	if err != nil {
+		return nil, err
+	}
+	current, err := manager.store.Get(roomID)
+	if err != nil || current.MCPShare == nil || !current.MCPShare.Enabled || current.MCPShare.Password != room.MCPShare.Password {
+		return nil, errors.New("Group sharing changed while reading")
+	}
+	return result, nil
 }

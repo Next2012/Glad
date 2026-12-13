@@ -63,22 +63,22 @@
         <div id="lobby">
             <div class="header">
                 <div class="header-actions">
-                    <div class="header-action-group header-action-group-skills" role="group" aria-label="技能">
+                    <div class="header-action-group header-action-group-skills" role="group" aria-label="Skills">
                         <button id="skill-hall-button" class="skill-hall-entry-btn icon-only" type="button" disabled
-                            onclick="openSkillHall()" title="Skill暂不可用" aria-label="Skill暂不可用">
+                            onclick="openSkillHall()" title="Skills unavailable" aria-label="Skills unavailable">
                             <svg class="action-icon" aria-hidden="true"><use href="#icon-skills"></use></svg>
                         </button>
                     </div>
-                    <div class="header-action-group header-action-group-sessions" role="group" aria-label="会话与任务">
+                    <div class="header-action-group header-action-group-sessions" role="group" aria-label="Sessions and tasks">
                         <button class="header-action-btn primary icon-only" type="button" onclick="showToolModal()" title="New AI session" aria-label="New AI session"><svg class="action-icon" aria-hidden="true"><use href="#icon-session-add"></use></svg></button>
                         <button class="header-action-btn icon-only" type="button" onclick="createRoomFromLobby()" title="New group chat" aria-label="New group chat"><svg class="action-icon" aria-hidden="true"><use href="#icon-group"></use></svg></button>
-                        <button id="history-sessions-button" class="header-action-btn icon-only" type="button" onclick="openLobbyHistory()" title="历史对话" aria-label="历史对话" aria-pressed="false"><svg class="action-icon" aria-hidden="true"><use href="#icon-resume"></use></svg></button>
+                        <button id="history-sessions-button" class="header-action-btn icon-only" type="button" onclick="openLobbyHistory()" title="Session history" aria-label="Session history" aria-pressed="false"><svg class="action-icon" aria-hidden="true"><use href="#icon-resume"></use></svg></button>
                         <button id="schedule-create-button" class="header-action-btn icon-only" type="button"
                             onclick="showScheduleModal()" title="New scheduled task" aria-label="New scheduled task">
                             <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-calendar"></use></svg>
                         </button>
                     </div>
-                    <div class="header-action-group header-action-group-utility" role="group" aria-label="统计与设置">
+                    <div class="header-action-group header-action-group-utility" role="group" aria-label="Usage and settings">
                         <button id="usage-dashboard-button" class="header-action-btn icon-only" type="button"
                             onclick="showUsageSourceModal()" title="Usage dashboard" aria-label="Usage dashboard">
                             <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
@@ -142,6 +142,7 @@
             </button>
             <div class="room-heading"><button id="room-title" type="button" onclick="renameActiveRoom()" title="Rename group">Group (0)</button></div>
             <div class="room-header-actions">
+                <button id="room-mcp-share-open" class="small-btn room-management-button room-mcp-share-button" type="button" onclick="openRoomMcpShare()" title="Share group MCP over LAN" aria-label="Share group MCP over LAN" aria-pressed="false"><span>MCP</span><span class="room-mcp-share-dot" aria-hidden="true"></span></button>
                 <button id="room-members-open" class="small-btn room-management-button" type="button" onclick="openRoomMembers()" title="Members" aria-label="Members"><svg class="action-icon" aria-hidden="true"><use href="#icon-members"></use></svg></button>
             </div>
         </header>
@@ -179,6 +180,7 @@
                     <button id="room-history-resume" class="composer-action-btn" type="button" onclick="toggleRoomHistoryPanel('resume')" title="Browse groups to resume" aria-label="Browse groups to resume"><svg class="action-icon" aria-hidden="true"><use href="#icon-resume"></use></svg></button>
                     <button id="room-history-fork" class="composer-action-btn" type="button" onclick="toggleRoomHistoryPanel('fork')" title="Browse groups to fork" aria-label="Browse groups to fork"><svg class="action-icon" aria-hidden="true"><use href="#icon-fork"></use></svg></button>
                 </div>
+                <span class="composer-shortcut-hint" aria-hidden="true">Shift+Enter to send</span>
                 <button id="room-send-button" type="button" onclick="sendRoomMessage()" title="Send" aria-label="Send group message">
                     <svg class="action-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>
                 </button>
@@ -283,43 +285,43 @@
     </div>
 
     <!-- Lobby History View -->
-    <section id="lobby-history-view" class="view" aria-label="历史会话">
+    <section id="lobby-history-view" class="view" aria-label="Session history">
         <header class="lobby-history-nav">
-            <button id="lobby-history-back-btn" class="lobby-history-back-btn" type="button" onclick="closeLobbyHistory()" aria-label="返回大厅">
+            <button id="lobby-history-back-btn" class="lobby-history-back-btn" type="button" onclick="closeLobbyHistory()" aria-label="Back to lobby">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"></polyline></svg>
-                <span>返回大厅</span>
+                <span>Lobby</span>
             </button>
             <div class="lobby-history-nav-title">
-                <h2>历史会话</h2>
+                <h2>History</h2>
                 <span id="lobby-history-restored-badge" class="lobby-history-restored-badge" hidden aria-live="polite"></span>
             </div>
             <div class="lobby-history-nav-actions">
-                <button id="lobby-history-refresh-btn" class="icon-btn lobby-history-refresh-btn" type="button" onclick="refreshLobbyHistory()" title="刷新历史会话" aria-label="刷新历史会话">
+                <button id="lobby-history-refresh-btn" class="icon-btn lobby-history-refresh-btn" type="button" onclick="refreshLobbyHistory()" title="Refresh history" aria-label="Refresh history">
                     <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7"></path><polyline points="21 3 21 9 15 9"></polyline></svg>
                 </button>
             </div>
         </header>
         <div class="lobby-history-controls">
-            <div id="lobby-history-tool-tabs" class="lobby-history-tool-tabs" role="tablist" aria-label="选择 CLI 类型"></div>
+            <div id="lobby-history-tool-tabs" class="lobby-history-tool-tabs" role="tablist" aria-label="Select CLI"></div>
             <div class="lobby-history-filter-row">
-                <div class="lobby-history-date-presets" role="group" aria-label="日期范围">
-                    <button type="button" class="lobby-history-chip active" data-date-preset="all">全部日期</button>
-                    <button type="button" class="lobby-history-chip" data-date-preset="today">今天</button>
-                    <button type="button" class="lobby-history-chip" data-date-preset="7d">近7天</button>
-                    <button type="button" class="lobby-history-chip" data-date-preset="30d">近30天</button>
+                <div class="lobby-history-date-presets" role="group" aria-label="Date range">
+                    <button type="button" class="lobby-history-chip active" data-date-preset="all">All dates</button>
+                    <button type="button" class="lobby-history-chip" data-date-preset="today">Today</button>
+                    <button type="button" class="lobby-history-chip" data-date-preset="7d">Last 7 days</button>
+                    <button type="button" class="lobby-history-chip" data-date-preset="30d">Last 30 days</button>
                 </div>
                 <div class="lobby-history-date-picker-wrap">
-                    <input id="lobby-history-date-input" class="lobby-history-date-input" type="date" aria-label="按指定日期筛选" title="按指定日期筛选">
-                    <button id="lobby-history-date-clear" class="lobby-history-date-clear" type="button" hidden title="清除指定日期" aria-label="清除指定日期">×</button>
+                    <input id="lobby-history-date-input" class="lobby-history-date-input" type="date" aria-label="Filter by date" title="Filter by date">
+                    <button id="lobby-history-date-clear" class="lobby-history-date-clear" type="button" hidden title="Clear date filter" aria-label="Clear date filter">×</button>
                 </div>
             </div>
             <div class="lobby-history-search-row">
                 <div class="lobby-history-search-wrap">
-                    <input id="lobby-history-search" class="lobby-history-search" type="search" placeholder="搜索标题、摘要或目录…" aria-label="搜索历史会话">
+                    <input id="lobby-history-search" class="lobby-history-search" type="search" placeholder="Search title, summary, or folder…" aria-label="Search history">
                 </div>
                 <label class="lobby-history-scope-toggle">
                     <input id="lobby-history-scope-all" type="checkbox">
-                    <span>全部目录</span>
+                    <span>All folders</span>
                 </label>
             </div>
         </div>
@@ -358,9 +360,10 @@
                 <div id="composer-skill-prefix"></div>
                 <div id="input-row">
                     <textarea id="cmd-input" rows="1" placeholder="Type a message..."></textarea>
+                    <span class="composer-shortcut-hint composer-input-hint" aria-hidden="true">Shift+Enter to send</span>
                     <button id="attachment-btn" class="composer-action-btn" type="button" title="Attachment" aria-label="Attachment"><svg class="action-icon" aria-hidden="true"><use href="#icon-file"></use></svg></button>
                     <button id="schedule-send-btn" class="composer-action-btn" type="button" title="Schedule" aria-label="Schedule"><svg class="action-icon" aria-hidden="true"><use href="#icon-schedule"></use></svg></button>
-                    <button id="send-btn" type="button" title="Send" aria-label="Send"><span class="action-label">Send</span>
+                    <button id="send-btn" type="button" title="Send (Shift+Enter)" aria-label="Send"><span class="action-label">Send</span>
                         <svg class="action-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>
                     </button>
                 </div>
@@ -439,6 +442,7 @@
                         <button id="antigravity-resume-btn" class="claude-ctrl-btn primary" onclick="toggleAntigravityResumePanel()" title="Resume an Antigravity conversation" aria-label="Resume an Antigravity conversation" aria-expanded="false" aria-controls="antigravity-resume-panel"><svg class="action-icon" aria-hidden="true"><use href="#icon-resume"></use></svg><span class="action-label">Resume</span></button>
                         <button id="antigravity-commands-btn" class="claude-ctrl-btn" onclick="toggleAntigravityCommands()" title="Antigravity commands" aria-label="Antigravity commands" aria-expanded="false" aria-controls="antigravity-command-panel"><svg class="action-icon" aria-hidden="true"><use href="#icon-command"></use></svg><span class="action-label">Commands</span></button>
                         <button id="antigravity-compact-btn" class="claude-ctrl-btn" onclick="compactAntigravityContext()" aria-label="Compact Antigravity context" hidden><svg class="action-icon" aria-hidden="true"><use href="#icon-compact"></use></svg><span class="action-label">Compact</span></button>
+                        <button id="antigravity-subagents-btn" class="claude-ctrl-btn agy-subagents-btn" type="button" onclick="window.gladAntigravitySubagents?.openModal()" title="Subagents" aria-label="Subagents" hidden><svg class="action-icon" aria-hidden="true"><use href="#icon-group"></use></svg><span id="antigravity-subagents-count" class="agy-subagents-badge">0</span><span class="action-label">Subagents</span></button>
                     </div>
                     <div id="antigravity-state-bar" role="status"></div>
                     <div id="antigravity-model-panel" class="antigravity-aux-panel" role="group" aria-label="Antigravity model settings" hidden><div class="antigravity-picker-heading"><svg class="action-icon" aria-hidden="true"><use href="#icon-model"></use></svg><span>Model &amp; thinking</span></div><div id="antigravity-config-controls"></div></div>
@@ -617,7 +621,7 @@
                 </div>
                 <button class="icon-btn settings-close" type="button" onclick="closeSettings()" aria-label="Close">×</button>
             </div>
-            <div class="settings-layout"><nav class="settings-nav" aria-label="Settings categories"><button type="button" class="settings-nav-card" data-settings-nav="appearance" onclick="selectSettingsPage('appearance')"><span class="settings-nav-icon appearance" aria-hidden="true">◐</span><span>Appearance</span><span class="settings-chevron" aria-hidden="true">›</span></button><button type="button" class="settings-nav-card" data-settings-nav="serverchan" onclick="selectSettingsPage('serverchan')"><span class="settings-nav-icon serverchan" aria-hidden="true">↗</span><span>ServerChan</span><span class="settings-chevron" aria-hidden="true">›</span></button><button type="button" class="settings-nav-card" data-settings-nav="skillhub" onclick="selectSettingsPage('skillhub')"><span class="settings-nav-icon skillhub" aria-hidden="true">✦</span><span>SkillHub</span><span class="settings-chevron" aria-hidden="true">›</span></button><button type="button" class="settings-nav-card" data-settings-nav="agentworkbench" onclick="selectSettingsPage('agentworkbench')"><span class="settings-nav-icon agentworkbench" aria-hidden="true">↔</span><span>AgentWorkbench</span><span class="settings-chevron" aria-hidden="true">›</span></button></nav><div class="settings-content"><section class="settings-section settings-page" data-settings-page="appearance" aria-labelledby="appearance-settings-title">
+            <div class="settings-layout"><nav class="settings-nav" aria-label="Settings categories"><button type="button" class="settings-nav-card" data-settings-nav="appearance" onclick="selectSettingsPage('appearance')"><span class="settings-nav-icon appearance" aria-hidden="true">◐</span><span>Appearance</span><span class="settings-chevron" aria-hidden="true">›</span></button><button type="button" class="settings-nav-card" data-settings-nav="password" onclick="selectSettingsPage('password')"><span class="settings-nav-icon password" aria-hidden="true">🔒</span><span>Password</span><span class="settings-chevron" aria-hidden="true">›</span></button><button type="button" class="settings-nav-card" data-settings-nav="serverchan" onclick="selectSettingsPage('serverchan')"><span class="settings-nav-icon serverchan" aria-hidden="true">↗</span><span>ServerChan</span><span class="settings-chevron" aria-hidden="true">›</span></button><button type="button" class="settings-nav-card" data-settings-nav="skillhub" onclick="selectSettingsPage('skillhub')"><span class="settings-nav-icon skillhub" aria-hidden="true">✦</span><span>SkillHub</span><span class="settings-chevron" aria-hidden="true">›</span></button><button type="button" class="settings-nav-card" data-settings-nav="agentworkbench" onclick="selectSettingsPage('agentworkbench')"><span class="settings-nav-icon agentworkbench" aria-hidden="true">↔</span><span>AgentWorkbench</span><span class="settings-chevron" aria-hidden="true">›</span></button></nav><div class="settings-content"><section class="settings-section settings-page" data-settings-page="appearance" aria-labelledby="appearance-settings-title">
                 <div class="settings-section-label" id="appearance-settings-title">Appearance</div>
                 <div class="theme-choice" role="group" aria-label="Color theme">
                     <button id="theme-light-btn" type="button" onclick="setGladTheme('light')" aria-pressed="false">
@@ -631,11 +635,42 @@
                 </div>
                 <p class="settings-theme-help">Glad follows your system until you choose a theme.</p>
             </section>
+<section class="settings-section settings-page" data-settings-page="password" aria-labelledby="password-settings-title" hidden>
+                <div class="settings-section-label" id="password-settings-title">Access Password</div>
+                <p class="settings-theme-help" style="margin-top:0; margin-bottom:14px;">Protect this Glad web server with a password when exposed on your network.</p>
+                <div class="password-status-row">
+                    <span>Current status</span>
+                    <span id="password-status-badge" class="password-status-badge">Checking…</span>
+                </div>
+                <form id="password-settings-form" onsubmit="savePasswordSettings(event)">
+                    <div class="form-field">
+                        <label for="password-new-input">New password</label>
+                        <div class="password-field-row">
+                            <input id="password-new-input" type="password" autocomplete="new-password" placeholder="Set access password">
+                            <button type="button" class="small-btn" onclick="togglePasswordFieldVisibility('password-new-input', this)" aria-pressed="false">Show</button>
+                        </div>
+                    </div>
+                    <div class="form-field">
+                        <label for="password-confirm-input">Confirm password</label>
+                        <div class="password-field-row">
+                            <input id="password-confirm-input" type="password" autocomplete="new-password" placeholder="Confirm password">
+                            <button type="button" class="small-btn" onclick="togglePasswordFieldVisibility('password-confirm-input', this)" aria-pressed="false">Show</button>
+                        </div>
+                    </div>
+                    <div id="password-settings-status" class="serverchan-settings-status" role="status" aria-live="polite"></div>
+                    <div class="serverchan-modal-actions">
+                        <button id="password-clear-btn" class="small-btn danger" type="button" onclick="clearPasswordSettings()" hidden>Clear Password</button>
+                        <button id="password-logout-btn" class="small-btn" type="button" onclick="logoutGladSession()" hidden>Lock / Sign Out</button>
+                        <span class="serverchan-action-spacer"></span>
+                        <button id="password-save-btn" class="small-btn primary" type="submit">Set Password</button>
+                    </div>
+                </form>
+                <div class="password-cli-tip">Forgot your password? Run <code>glad password clear</code> on the host machine to disable web authentication.</div>
+            </section>
 <section class="settings-section settings-page" data-settings-page="serverchan" aria-labelledby="notifications-settings-title">
                 <div class="settings-section-label" id="notifications-settings-title">ServerChan</div>
                 <div class="settings-provider-header">
                     <div>
-                        <h3>ServerChan</h3>
                         <p>Save the integration here, then enable notifications per chat using its bell.</p>
                     </div>
                 </div>
@@ -663,7 +698,7 @@
 <section class="settings-section settings-page" data-settings-page="skillhub" aria-labelledby="skillhub-settings-title">
                 <div class="settings-section-label" id="skillhub-settings-title">SkillHub</div>
                 <div class="settings-provider-header">
-                    <div><h3>SkillHub</h3><p>Connect Glad to a private Skill server.</p></div>
+                    <div><p>Connect Glad to a private Skill server.</p></div>
                 </div>
                 <div class="form-field">
                     <label for="skillhub-base-url">Server URL</label>
@@ -698,7 +733,7 @@
 <section class="workbench-add" aria-labelledby="workbench-add-title"><h3 id="workbench-add-title">Add workbench</h3>
 <form id="workbench-add-form" onsubmit="addWorkbenchTarget(event)">
 <div class="form-field"><label for="workbench-url">Connection address</label><input id="workbench-url" type="url" required placeholder="wss://workbench:8443" autocomplete="off"></div>
-<div class="form-field"><label for="workbench-token">Connection token</label><input id="workbench-token" type="password" required autocomplete="off"><p class="serverchan-help">Copy the token from the workbench's AI助理连接 page.</p></div>
+<div class="form-field"><label for="workbench-token">Connection token</label><input id="workbench-token" type="password" required autocomplete="off"><p class="serverchan-help">Copy the token from the workbench's AI Assistant Connection page.</p></div>
 <section class="workbench-mcp-fields" aria-labelledby="workbench-mcp-title"><h4 id="workbench-mcp-title">MCPHub <span class="workbench-muted">Optional</span></h4><p class="serverchan-help">Leave blank to use the CLI's existing MCP configuration.</p>
 <div class="workbench-field-grid">
 <div class="form-field"><label for="workbench-mcp-url">MCPHub address</label><input id="workbench-mcp-url" type="url" placeholder="http://workbench:8082/mcp" autocomplete="off"></div>
@@ -713,14 +748,14 @@
     <div id="app-toast" role="status" aria-live="polite"></div>
 
     <!-- Schedule Modal -->
-    <div id="schedule-modal-overlay" onclick="closeScheduleModal(event)" style="position: fixed; inset: 0; background: rgba(0,0,0,0.8); z-index: 10001; display: none; align-items: center; justify-content: center; padding: 16px;">
-        <div id="schedule-modal" onclick="event.stopPropagation()">
+    <div id="schedule-modal-overlay" onclick="closeScheduleModal(event)">
+        <div id="schedule-modal" role="dialog" aria-modal="true" aria-labelledby="schedule-modal-title" onclick="event.stopPropagation()">
             <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:14px;">
                 <div>
                     <h2 id="schedule-modal-title" style="margin:0; font-size:20px;">Scheduled Task</h2>
                     <p class="schedule-modal-subtitle">Runs automatically at the selected time.</p>
                 </div>
-                <button class="icon-btn" onclick="closeScheduleModal()" style="color: var(--text-dim); font-size: 24px;">×</button>
+                <button class="icon-btn" onclick="closeScheduleModal()" aria-label="Close" style="color: var(--text-dim); font-size: 24px;">×</button>
             </div>
             <div class="form-field">
                 <label>Name</label>
@@ -744,7 +779,7 @@
             </div>
             <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin: 14px 0 8px;">
                 <div style="font-weight:700;">Steps</div>
-                <select id="add-step-type" style="background:rgba(255,255,255,0.08); color:#fff; border:1px solid rgba(255,255,255,0.12); border-radius:8px; padding:8px;" onchange="addScheduleStep(this.value); this.value='';">
+                <select id="add-step-type" onchange="addScheduleStep(this.value); this.value='';">
                     <option value="">Add step</option>
                     <option value="sleep">Sleep</option>
                     <option value="sendText">Send text</option>
@@ -805,8 +840,131 @@
 
     <div id="room-context-overlay" class="room-modal-overlay" onclick="closeRoomEntryContext(event)">
         <section class="room-context-modal" role="dialog" aria-modal="true" aria-labelledby="room-context-title" onclick="event.stopPropagation()">
-            <header><div><h2 id="room-context-title">Conversation context</h2><p id="room-context-subtitle"></p></div><button class="icon-btn" type="button" onclick="closeRoomEntryContext()">×</button></header>
+            <header><div><h2 id="room-context-title">Conversation context</h2><p id="room-context-subtitle"></p></div><button class="icon-btn" type="button" onclick="closeRoomEntryContext()" aria-label="Close">×</button></header>
             <div id="room-context-conversation" class="room-context-conversation"></div>
+        </section>
+    </div>
+
+    <div id="room-mcp-share-overlay" class="room-modal-overlay" onclick="closeRoomMcpShare(event)">
+        <section class="room-mcp-share-modal" role="dialog" aria-modal="true" aria-labelledby="room-mcp-share-title" onclick="event.stopPropagation()">
+            <header>
+                <div>
+                    <h2 id="room-mcp-share-title">Share Group MCP</h2>
+                    <p id="room-mcp-share-subtitle">Read-only LAN MCP for this group only</p>
+                </div>
+                <button class="icon-btn" type="button" onclick="closeRoomMcpShare()" aria-label="Close MCP sharing">×</button>
+            </header>
+            <div class="room-mcp-share-body">
+                <p class="room-mcp-share-note">External MCP clients on your LAN can read history from <strong>this group only</strong> (strictly read-only, no control or write permissions).</p>
+                <label class="room-mcp-share-toggle">
+                    <span>Share this group MCP on LAN</span>
+                    <input id="room-mcp-share-enabled" type="checkbox" onchange="renderRoomMcpShareCopy()">
+                </label>
+                <div class="form-field">
+                    <label for="room-mcp-share-password">Group MCP Password</label>
+                    <div class="password-field-row">
+                        <input id="room-mcp-share-password" type="password" autocomplete="off" placeholder="At least 4 characters" oninput="renderRoomMcpShareCopy()">
+                        <button id="room-mcp-password-toggle" type="button" class="small-btn" onclick="toggleRoomMcpPasswordVisibility(this)" aria-pressed="false">Show</button>
+                        <button type="button" class="small-btn" onclick="generateRoomMcpPassword()">Generate</button>
+                    </div>
+                </div>
+                <div class="room-mcp-share-actions">
+                    <span id="room-mcp-share-status" class="room-mcp-share-status" role="status" aria-live="polite"></span>
+                    <button id="room-mcp-share-save" type="button" class="small-btn primary" onclick="saveRoomMcpShare()">Save</button>
+                </div>
+                <div id="room-mcp-share-copy-section" class="room-mcp-share-copy-section" hidden>
+                    <div id="room-mcp-share-url-select-wrap" class="form-field" hidden>
+                        <label for="room-mcp-share-url-select">LAN Address</label>
+                        <select id="room-mcp-share-url-select" onchange="selectRoomMcpUrl(this.value)"></select>
+                    </div>
+                    <div class="room-mcp-copy-card">
+                        <div class="room-mcp-copy-head">
+                            <span>MCP URL</span>
+                            <button type="button" class="small-btn" onclick="copyRoomMcpItem('url', this)">Copy URL</button>
+                        </div>
+                        <code id="room-mcp-share-url-display" class="room-mcp-copy-code"></code>
+                    </div>
+                    <div class="room-mcp-copy-card">
+                        <div class="room-mcp-copy-head">
+                            <span>Authorization Header</span>
+                            <div class="room-mcp-copy-head-actions">
+                                <button type="button" class="small-btn" onclick="copyRoomMcpItem('password', this)">Copy Password</button>
+                                <button type="button" class="small-btn" onclick="copyRoomMcpItem('header', this)">Copy Header</button>
+                            </div>
+                        </div>
+                        <code id="room-mcp-share-header-display" class="room-mcp-copy-code"></code>
+                    </div>
+                    <div class="room-mcp-client-section">
+                        <div class="room-mcp-client-tabs" role="tablist" aria-label="MCP client configuration">
+                            <button type="button" role="tab" data-mcp-client-tab="claude" aria-selected="true" class="active" onclick="selectRoomMcpClientTab('claude')">Claude Code</button>
+                            <button type="button" role="tab" data-mcp-client-tab="codex" aria-selected="false" onclick="selectRoomMcpClientTab('codex')">Codex</button>
+                            <button type="button" role="tab" data-mcp-client-tab="cursor" aria-selected="false" onclick="selectRoomMcpClientTab('cursor')">Cursor / JSON</button>
+                        </div>
+                        <div data-mcp-client-panel="claude" class="room-mcp-client-panel">
+                            <div class="room-mcp-copy-card">
+                                <div class="room-mcp-copy-head">
+                                    <span>CLI Command</span>
+                                    <button type="button" class="small-btn primary" onclick="copyRoomMcpItem('claude-cli', this)">Copy</button>
+                                </div>
+                                <pre id="room-mcp-claude-cli" class="room-mcp-copy-pre"></pre>
+                            </div>
+                            <div class="room-mcp-copy-card">
+                                <div class="room-mcp-copy-head">
+                                    <span>.mcp.json</span>
+                                    <button type="button" class="small-btn" onclick="copyRoomMcpItem('claude-json', this)">Copy</button>
+                                </div>
+                                <pre id="room-mcp-claude-json" class="room-mcp-copy-pre"></pre>
+                            </div>
+                        </div>
+                        <div data-mcp-client-panel="codex" class="room-mcp-client-panel" hidden>
+                            <div class="room-mcp-copy-card">
+                                <div class="room-mcp-copy-head">
+                                    <span>~/.codex/config.toml</span>
+                                    <button type="button" class="small-btn primary" onclick="copyRoomMcpItem('codex-toml', this)">Copy</button>
+                                </div>
+                                <pre id="room-mcp-codex-toml" class="room-mcp-copy-pre"></pre>
+                            </div>
+                        </div>
+                        <div data-mcp-client-panel="cursor" class="room-mcp-client-panel" hidden>
+                            <div class="room-mcp-copy-card">
+                                <div class="room-mcp-copy-head">
+                                    <span>mcpServers JSON</span>
+                                    <button type="button" class="small-btn primary" onclick="copyRoomMcpItem('cursor-json', this)">Copy</button>
+                                </div>
+                                <pre id="room-mcp-cursor-json" class="room-mcp-copy-pre"></pre>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </div>
+
+    <div id="antigravity-subagents-overlay" class="room-modal-overlay" onclick="if(event.target===this)window.gladAntigravitySubagents?.closeModal()">
+        <section class="agy-subagents-modal" role="dialog" aria-modal="true" aria-labelledby="agy-subagents-modal-title" onclick="event.stopPropagation()">
+            <header class="agy-subagents-modal-header">
+                <button id="agy-subagents-back" class="room-modal-back" type="button" onclick="window.gladAntigravitySubagents?.showList()" aria-label="Back to subagent list" hidden><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"></polyline></svg></button>
+                <div class="agy-subagents-modal-heading">
+                    <h2 id="agy-subagents-modal-title">Subagents</h2>
+                    <p id="agy-subagents-modal-subtitle"></p>
+                </div>
+                <button class="icon-btn" type="button" onclick="window.gladAntigravitySubagents?.closeModal()" aria-label="Close subagents">×</button>
+            </header>
+            <div id="agy-subagents-modal-body" class="agy-subagents-modal-body"></div>
+        </section>
+    </div>
+
+    <div id="glad-dialog-overlay" class="room-modal-overlay">
+        <section class="glad-dialog-modal" role="dialog" aria-modal="true" aria-labelledby="glad-dialog-title" onclick="event.stopPropagation()">
+            <h2 id="glad-dialog-title">Confirm</h2>
+            <p id="glad-dialog-message" class="glad-dialog-message"></p>
+            <div id="glad-dialog-input-wrap" class="form-field" hidden>
+                <input id="glad-dialog-input" type="text" autocomplete="off">
+            </div>
+            <div class="glad-dialog-actions">
+                <button id="glad-dialog-cancel" type="button" class="small-btn">Cancel</button>
+                <button id="glad-dialog-confirm" type="button" class="small-btn primary">Confirm</button>
+            </div>
         </section>
     </div>
 
@@ -819,6 +977,7 @@
     <script defer src="core.js"></script>
     <script defer src="layout.js"></script>
     <script defer src="notifications.js"></script>
+    <script defer src="password-settings.js"></script>
     <script defer src="skillhub.js"></script>
     <script defer src="vendor/katex/katex.min.js"></script>
     <script defer src="markdown-rich.js"></script>
@@ -849,6 +1008,7 @@
     <script defer src="timed-inputs.js"></script>
     <script defer src="workspace.js"></script>
     <script defer src="rooms.js"></script>
+    <script defer src="room-mcp-share.js"></script>
     <script defer src="room-pages.js"></script>
     <script defer src="room-controls.js"></script>
     <script defer src="room-member-controls.js"></script>
@@ -858,6 +1018,7 @@
     <script defer src="lobby-history.js"></script>
     <script defer src="view-lifecycle.js"></script>
     <script defer src="workspace-tabs.js"></script>
+    <script defer src="ui-enhancements.js"></script>
     <script defer src="embed.js"></script>
 </body>
 </html>

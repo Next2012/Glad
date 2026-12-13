@@ -30,20 +30,27 @@ var errAgySubagentNotFound = errors.New("Native subagent is not owned by this co
 var errAgySubagentChanged = errors.New("Native conversation or transcript changed; reopen the subagent history")
 
 type antigravitySubagentItem struct {
-	ID             string `json:"id"`
-	ParentID       string `json:"parentId"`
-	Name           string `json:"name"`
-	Role           string `json:"role"`
-	TaskSummary    string `json:"taskSummary,omitempty"`
-	NativeStatus   string `json:"nativeStatus"`
-	Activity       string `json:"activity"`
-	LastActivityAt int64  `json:"lastActivityAt,omitempty"`
-	Revision       string `json:"revision"`
-	HasTranscript  bool   `json:"hasTranscript"`
-	Depth          int    `json:"depth"`
-	proof          []string
+	ID               string `json:"id"`
+	SpawnStepIndex   *int64 `json:"spawnStepIndex,omitempty"`
+	CreatedAt        int64  `json:"createdAt"`
+	CreatedAtMs      int64  `json:"createdAtMs"`
+	Phase            string `json:"phase"`
+	ParentToolCallID string `json:"parentToolCallId,omitempty"`
+	TurnID           string `json:"turnId,omitempty"`
+	ParentID         string `json:"parentId"`
+	Name             string `json:"name"`
+	Role             string `json:"role"`
+	TaskSummary      string `json:"taskSummary,omitempty"`
+	NativeStatus     string `json:"nativeStatus"`
+	Activity         string `json:"activity"`
+	LastActivityAt   int64  `json:"lastActivityAt,omitempty"`
+	Revision         string `json:"revision"`
+	HasTranscript    bool   `json:"hasTranscript"`
+	Depth            int    `json:"depth"`
+	proof            []string
 }
 type antigravitySubagentMetadata struct {
+	CreatedAt      any    `json:"createdAt"`
 	ConversationID string `json:"conversationId"`
 	State          string `json:"state"`
 	SpawnStepIndex *int64 `json:"spawnStepIndex"`
@@ -285,7 +292,19 @@ func (reader *antigravitySubagentReader) graph(ctx context.Context, rootID, iden
 			seen[id] = true
 			proof := append(append([]string(nil), parent.proof...), parent.id, id)
 			item := antigravitySubagentItem{ID: id, ParentID: parent.id, Name: agySubagentText(firstNonEmpty(metadata.Descriptor.TypeName, "Subagent"), 120), Role: agySubagentText(metadata.Descriptor.Role, 512), TaskSummary: agySubagentText(firstNonEmpty(metadata.TaskSummary, metadata.Descriptor.Prompt), 320), NativeStatus: agySubagentText(metadata.State, 80), Activity: agySubagentActivity(metadata.State), Depth: parent.depth + 1, proof: proof}
-			fmt.Fprintf(hasher, "%s:%s:%s:%s:%s;", parent.id, id, metadata.State, item.Name, item.Role)
+			item.SpawnStepIndex = metadata.SpawnStepIndex
+			item.CreatedAt = historyMillis(metadata.CreatedAt)
+			item.Phase = agySubagentPhase(metadata.State)
+			if item.CreatedAt == 0 {
+				if info, err := entry.Info(); err == nil {
+					item.CreatedAt = info.ModTime().UnixMilli()
+				}
+			}
+			spawnIndex := int64(-1)
+			if metadata.SpawnStepIndex != nil {
+				spawnIndex = *metadata.SpawnStepIndex
+			}
+			fmt.Fprintf(hasher, "%s:%s:%s:%s:%s:%d:%d;", parent.id, id, metadata.State, item.Name, item.Role, spawnIndex, item.CreatedAt)
 			transcript, err := agySubagentOpen(root, filepath.Join(id, ".system_generated", "logs", "transcript_full.jsonl"))
 			if err == nil {
 				info, statErr := transcript.Stat()
@@ -293,13 +312,24 @@ func (reader *antigravitySubagentReader) graph(ctx context.Context, rootID, iden
 					item.HasTranscript = true
 					item.Revision = antigravityHistoryHash(fmt.Sprintf("%d:%d", info.Size(), info.ModTime().UnixNano()))
 					fmt.Fprintf(hasher, "%d:%d;", info.Size(), info.ModTime().UnixNano())
+					var first agySubagentStep
+					if json.NewDecoder(io.NewSectionReader(transcript, 0, agySubagentRecordBytes)).Decode(&first) == nil {
+						if created := agySubagentCreatedAt(first.CreatedAt); created > 0 {
+							item.CreatedAt = created
+						}
+					}
 					rows, _, _, _ := agySubagentReadRows(ctx, transcript, info.Size(), 1, 32<<10)
 					if len(rows) > 0 {
-						item.LastActivityAt = agySubagentCreatedAt(rows[len(rows)-1].step.CreatedAt)
+						last := rows[len(rows)-1].step
+						item.LastActivityAt = agySubagentCreatedAt(last.CreatedAt)
+						if item.Phase != "terminated" && last.Type == "PLANNER_RESPONSE" && last.Status == "DONE" && len(last.ToolCalls) == 0 && last.Content != "" {
+							item.Phase = "completed"
+						}
 					}
 				}
 				transcript.Close()
 			}
+			item.CreatedAtMs = item.CreatedAt
 			item.Revision = antigravityHistoryHash(fmt.Sprintf("%s:%s:%s:%s:%s:%s", item.ID, item.NativeStatus, item.Name, item.Role, item.TaskSummary, item.Revision))
 			items = append(items, item)
 			queue = append(queue, node{id, proof, parent.depth + 1})
@@ -308,6 +338,19 @@ func (reader *antigravitySubagentReader) graph(ctx context.Context, rootID, iden
 	if len(queue) > 0 {
 		warnings = append(warnings, "Additional native subagents were omitted by the bounded preview.")
 	}
+	sort.SliceStable(items, func(i, j int) bool {
+		a, b := items[i], items[j]
+		if (a.SpawnStepIndex == nil) != (b.SpawnStepIndex == nil) {
+			return a.SpawnStepIndex != nil
+		}
+		if a.SpawnStepIndex != nil && b.SpawnStepIndex != nil && *a.SpawnStepIndex != *b.SpawnStepIndex {
+			return *a.SpawnStepIndex < *b.SpawnStepIndex
+		}
+		if a.CreatedAtMs != b.CreatedAtMs {
+			return a.CreatedAtMs < b.CreatedAtMs
+		}
+		return a.ID < b.ID
+	})
 	reader.items = items
 	reader.warnings = warnings
 	reader.revision = hex.EncodeToString(hasher.Sum(nil))
@@ -346,6 +389,9 @@ func (p *AntigravityProvider) subagentDirectory(ctx context.Context) (map[string
 	if !valid || current != identity {
 		return nil, errAgySubagentChanged
 	}
+	p.decorateSubagents(items)
+	decorated, _ := json.Marshal(items)
+	revision = antigravityHistoryHash(revision + string(decorated))
 	return map[string]any{"success": true, "parentSessionId": root, "revision": revision, "items": items, "warnings": warnings, "historyOnly": true}, nil
 }
 
@@ -355,5 +401,60 @@ func (p *AntigravityProvider) invalidateSubagentDirectory() {
 	p.subagentsMu.Unlock()
 	if reader != nil {
 		reader.invalidate()
+	}
+}
+
+func agySubagentPhase(native string) string {
+	switch native {
+	case "SUBAGENT_STATE_RUNNING", "SUBAGENT_STATE_ALIVE":
+		return "running"
+	case "SUBAGENT_STATE_KILLED", "SUBAGENT_STATE_TERMINATED":
+		return "terminated"
+	case "SUBAGENT_STATE_COMPLETED", "SUBAGENT_STATE_DONE":
+		return "completed"
+	default:
+		return "idle"
+	}
+}
+func (p *AntigravityProvider) decorateSubagents(items []antigravitySubagentItem) {
+	p.mu.Lock()
+	activeTurn := p.turnID
+	p.mu.Unlock()
+	p.session.mu.RLock()
+	defer p.session.mu.RUnlock()
+	// Serialize each bounded tool preview once, even when many children exist.
+	for _, message := range p.session.Messages {
+		if message["kind"] != "tool" {
+			continue
+		}
+		budget := 64 << 10
+		data, _ := json.Marshal(antigravityBoundValue(message, &budget))
+		text := string(data)
+		for i := range items {
+			item := &items[i]
+			if item.ParentToolCallID == "" && strings.Contains(text, item.ID) {
+				item.ParentToolCallID = firstNonEmpty(stringValue(message["toolUseId"]), stringValue(message["providerId"]), stringValue(message["id"]))
+				item.TurnID = stringValue(message["turnId"])
+			}
+		}
+	}
+	for i := range items {
+		item := &items[i]
+		if item.TurnID == "" && item.CreatedAtMs > 0 {
+			candidate := ""
+			for _, message := range p.session.Messages {
+				created := numberInt64(message["createdAt"])
+				if message["kind"] == "turn-start" && created > 0 && created <= item.CreatedAtMs {
+					candidate = stringValue(message["turnId"])
+				}
+				if message["kind"] == "turn-end" && candidate == stringValue(message["turnId"]) && created > 0 && created < item.CreatedAtMs {
+					candidate = ""
+				}
+			}
+			item.TurnID = candidate
+		}
+		if item.Phase == "running" && (activeTurn == "" || (item.TurnID != "" && item.TurnID != activeTurn)) {
+			item.Phase = "idle"
+		}
 	}
 }

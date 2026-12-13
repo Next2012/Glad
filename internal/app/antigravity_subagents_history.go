@@ -15,13 +15,15 @@ import (
 )
 
 type agySubagentStep struct {
-	Index     int64  `json:"step_index"`
-	Type      string `json:"type"`
-	Status    string `json:"status"`
-	CreatedAt string `json:"created_at"`
-	Content   string `json:"content"`
-	Thinking  string `json:"thinking"`
-	ToolCalls []struct {
+	Index      int64  `json:"step_index"`
+	Type       string `json:"type"`
+	ToolCallID string `json:"tool_call_id"`
+	ToolName   string `json:"tool_name"`
+	Status     string `json:"status"`
+	CreatedAt  string `json:"created_at"`
+	Content    string `json:"content"`
+	Thinking   string `json:"thinking"`
+	ToolCalls  []struct {
 		ID   string         `json:"id"`
 		Name string         `json:"name"`
 		Args map[string]any `json:"args"`
@@ -139,22 +141,33 @@ func agySubagentReadRows(ctx context.Context, file *os.File, end int64, limit, b
 	return rows, before, warnings, nil
 }
 func agySubagentMessages(child string, rows []agySubagentRow) []map[string]any {
+	return agySubagentMessagesFromTurn(child, rows, "agy-child-"+child+"-turn-initial")
+}
+func agySubagentMessagesFromTurn(child string, rows []agySubagentRow, turnID string) []map[string]any {
 	messages := []map[string]any{}
+	pending := []map[string]any{}
+	byID := map[string]map[string]any{}
 	for _, row := range rows {
 		step := row.step
+		if step.Type == "USER_INPUT" {
+			turnID = fmt.Sprintf("agy-child-%s-turn-%d", child, step.Index)
+			pending = nil
+			byID = map[string]map[string]any{}
+		}
 		base := fmt.Sprintf("agy-child-%s-%d-%d", child, step.Index, row.offset)
-		add := func(kind, text, suffix string, extra map[string]any) {
-			message := map[string]any{"id": base + suffix, "kind": kind, "threadId": child, "turnId": "native-log", "isRootTurn": false, "text": agySubagentText(text, 16<<10), "streaming": false, "timeSource": "native", "nativeOffset": row.offset, "nativePart": len(messages), "previewTruncated": len(text) > 16<<10, "nativeStepIndex": step.Index, "nativeRecordType": step.Type, "nativeStatus": step.Status}
+		add := func(kind, text, suffix string, extra map[string]any) map[string]any {
+			message := map[string]any{"id": base + suffix, "kind": kind, "threadId": child, "turnId": turnID, "isRootTurn": false, "text": agySubagentText(text, 16<<10), "streaming": false, "timeSource": "native", "nativeOffset": row.offset, "nativePart": len(messages), "previewTruncated": len(text) > 16<<10, "nativeStepIndex": step.Index, "nativeRecordType": step.Type, "nativeStatus": step.Status}
 			if created := agySubagentCreatedAt(step.CreatedAt); created > 0 {
 				message["createdAt"] = created
 			} else {
 				message["createdAt"] = nil
 				message["timeSource"] = "unknown"
 			}
-			for k, v := range extra {
-				message[k] = v
+			for key, value := range extra {
+				message[key] = value
 			}
 			messages = append(messages, message)
+			return message
 		}
 		switch step.Type {
 		case "PLANNER_RESPONSE":
@@ -169,11 +182,16 @@ func agySubagentMessages(child string, rows []agySubagentRow) []map[string]any {
 					break
 				}
 				budget := 16 << 10
-				extra := map[string]any{"title": tool.Name, "name": tool.Name, "toolName": tool.Name, "toolStatus": "recorded", "input": antigravityBoundValue(tool.Args, &budget)}
+				extra := map[string]any{"title": tool.Name, "name": tool.Name, "toolName": tool.Name, "status": "recorded", "toolStatus": "recorded", "input": antigravityBoundValue(tool.Args, &budget), "command": antigravityToolCommand(tool.Args)}
 				if tool.ID != "" {
 					extra["providerId"] = tool.ID
+					extra["toolUseId"] = tool.ID
 				}
-				add("tool", "", fmt.Sprintf("-tool-%d", i), extra)
+				message := add("tool", "", fmt.Sprintf("-tool-%d", i), extra)
+				pending = append(pending, message)
+				if tool.ID != "" {
+					byID[tool.ID] = message
+				}
 			}
 		case "USER_INPUT":
 			if step.Content != "" {
@@ -186,12 +204,58 @@ func agySubagentMessages(child string, rows []agySubagentRow) []map[string]any {
 				add("event", step.Content, "-event", nil)
 			}
 		default:
-			if step.Content != "" {
-				add("tool", step.Content, "-result", map[string]any{"title": step.Type, "toolStatus": firstNonEmpty(step.Status, "recorded")})
+			var tool map[string]any
+			if step.ToolCallID != "" {
+				tool = byID[step.ToolCallID]
+			}
+			if tool == nil && step.ToolCallID == "" && len(pending) > 0 {
+				index := 0
+				if step.ToolName != "" {
+					for i, candidate := range pending {
+						if candidate["toolName"] == step.ToolName {
+							index = i
+							break
+						}
+					}
+				}
+				tool = pending[index]
+				pending = append(pending[:index], pending[index+1:]...)
+			} else if tool != nil {
+				for i, candidate := range pending {
+					if candidate["id"] == tool["id"] {
+						pending = append(pending[:i], pending[i+1:]...)
+						break
+					}
+				}
+			}
+			if tool != nil {
+				status := agySubagentToolStatus(step.Status)
+				tool["status"], tool["toolStatus"] = status, status
+				tool["output"] = agySubagentText(step.Content, 16<<10)
+				tool["text"] = tool["output"]
+				tool["previewTruncated"] = len(step.Content) > 16<<10
+				tool["nativeResultStepIndex"] = step.Index
+			} else if step.Content != "" {
+				status := agySubagentToolStatus(step.Status)
+				add("tool", step.Content, "-result", map[string]any{"title": firstNonEmpty(step.ToolName, step.Type), "toolName": firstNonEmpty(step.ToolName, step.Type), "status": status, "toolStatus": status, "output": agySubagentText(step.Content, 16<<10)})
 			}
 		}
 	}
 	return messages
+}
+func agySubagentToolStatus(status string) string {
+	switch strings.ToUpper(status) {
+	case "DONE", "COMPLETED", "SUCCESS":
+		return "completed"
+	case "ERROR", "FAILED":
+		return "failed"
+	case "RUNNING", "IN_PROGRESS", "PENDING":
+		return "running"
+	case "CANCELLED", "CANCELED", "TERMINATED":
+		return "cancelled"
+	default:
+		return "recorded"
+	}
 }
 func (reader *antigravitySubagentReader) page(ctx context.Context, rootID, identity, child, before string, limit int) (antigravitySubagentPage, error) {
 	page := antigravitySubagentPage{Success: true, ParentSessionID: rootID, SessionID: child, Messages: []map[string]any{}, HistoryOnly: true}
@@ -273,7 +337,18 @@ func (reader *antigravitySubagentReader) page(ctx context.Context, rootID, ident
 	if err != nil {
 		return page, err
 	}
-	page.Messages = agySubagentMessages(child, rows)
+	// A bounded look-behind preserves the turn identity when this page begins
+	// between USER_INPUT and its responses.
+	initialTurn := "agy-child-" + child + "-turn-initial"
+	if len(rows) > 0 && rows[0].offset > 0 {
+		preceding, _, _, _ := agySubagentReadRows(ctx, file, rows[0].offset, 80, agySubagentPageBytes)
+		for _, row := range preceding {
+			if row.step.Type == "USER_INPUT" {
+				initialTurn = fmt.Sprintf("agy-child-%s-turn-%d", child, row.step.Index)
+			}
+		}
+	}
+	page.Messages = agySubagentMessagesFromTurn(child, rows, initialTurn)
 	page.Warnings = warnings
 	if next > 0 && next < end {
 		encoded, _ := json.Marshal(antigravitySubagentCursor{identity, child, version.token, next})

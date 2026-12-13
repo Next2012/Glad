@@ -14,6 +14,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -22,6 +23,14 @@ import (
 )
 
 type Server struct {
+	auth             *AuthManager
+	authChangeMu     sync.Mutex
+	authVersion      string
+	authVersionKnown bool
+	authMu           sync.Mutex
+	authAttempts     map[string]authLoginWindow
+	authSockets      map[*websocket.Conn]string
+	listenPort       int
 	restoreSessions  bool
 	sessionRestore   *sessionRestoreState
 	historyProbes    lobbyHistoryProbes
@@ -70,6 +79,7 @@ func NewServer(baseDir string, port int, assets fs.FS) (*Server, error) {
 	if err != nil {
 		return nil, err
 	}
+	server.auth = NewAuthManager(filepath.Join(home, ".glad", "auth.json"))
 	cleanupAbandonedAgyProfiles(home)
 	server.sessions.names = &SessionNameStore{directory: filepath.Join(home, ".glad", "session-names")}
 	server.sessions.speeds, err = openSpeedStore(filepath.Join(home, ".glad", "speed"))
@@ -101,15 +111,17 @@ func (server *Server) Run(ctx context.Context) error {
 	mux := http.NewServeMux()
 	server.registerRoutes(mux)
 	server.http = &http.Server{
-		Addr: fmt.Sprintf("0.0.0.0:%d", server.port), Handler: noCache(dynamicJSONCompression(mux)),
+		Addr: fmt.Sprintf("0.0.0.0:%d", server.port), Handler: noCache(server.authMiddleware(dynamicJSONCompression(mux))),
 		ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 90 * time.Second,
 	}
 	listener, err := net.Listen("tcp", server.http.Addr)
 	if err != nil {
 		return err
 	}
+	server.listenPort = listener.Addr().(*net.TCPAddr).Port
 	server.sessions.mcpExecutable, _ = os.Executable()
 	server.sessions.mcpURL = fmt.Sprintf("http://127.0.0.1:%d", listener.Addr().(*net.TCPAddr).Port)
+	go server.watchAuthChanges(runCtx)
 	server.startSessionRestore(runCtx)
 	server.usage.Start(runCtx)
 	server.notifications.Start(runCtx)
@@ -149,6 +161,8 @@ func (server *Server) Run(ctx context.Context) error {
 }
 
 func (server *Server) registerRoutes(mux *http.ServeMux) {
+	server.registerAuthRoutes(mux)
+	server.registerRoomShareRoutes(mux)
 	mux.HandleFunc("GET /api/config", func(writer http.ResponseWriter, request *http.Request) {
 		respondJSON(writer, http.StatusOK, map[string]any{
 			"defaultWorkingDirectory": server.baseDir,
@@ -476,6 +490,7 @@ func (server *Server) websocket(writer http.ResponseWriter, request *http.Reques
 	}
 	connection.SetReadLimit(sessionWSReadBytes)
 	tail := request.URL.Query().Get("history") == "tail"
+	defer server.trackBrowserSocket(request, connection)()
 	subscription, snapshot := session.subscribeConversation(512, tail)
 	window := newConversationEventWindow(session, tail, snapshot)
 	ctx, cancel := context.WithCancel(request.Context())
@@ -893,6 +908,9 @@ func (server *Server) serveRoot(writer http.ResponseWriter, request *http.Reques
 	if strings.Contains(requested, "/") {
 		requested = path.Base(requested)
 	}
+	if requested == "login" {
+		requested = "login.html"
+	}
 	filename := "lib/web/" + requested
 	if _, err := fs.Stat(server.assets, filename); err != nil {
 		filename = "lib/web/index.html"
@@ -929,18 +947,29 @@ func writeWSJSON(ctx context.Context, connection *websocket.Conn, value any) err
 	}
 	return connection.Write(ctx, websocket.MessageText, bytes)
 }
-func networkAddresses() []string {
+func networkAddresses() []string { return lanAddresses() }
+func lanAddresses() []string {
 	addresses := []string{}
 	interfaces, _ := net.Interfaces()
 	for _, item := range interfaces {
+		if item.Flags&net.FlagUp == 0 || item.Flags&net.FlagLoopback != 0 {
+			continue
+		}
 		values, _ := item.Addrs()
 		for _, value := range values {
 			host, _, _ := net.ParseCIDR(value.String())
-			if host != nil && host.To4() != nil && !host.IsLoopback() {
+			if host != nil && host.To4() != nil && !host.IsLoopback() && !host.IsLinkLocalUnicast() && !host.IsUnspecified() {
 				addresses = append(addresses, host.String())
 			}
 		}
 	}
+	sort.SliceStable(addresses, func(i, j int) bool {
+		a, b := net.ParseIP(addresses[i]).IsPrivate(), net.ParseIP(addresses[j]).IsPrivate()
+		if a != b {
+			return a
+		}
+		return addresses[i] < addresses[j]
+	})
 	return addresses
 }
 func stringsFromAny(value any) []string {

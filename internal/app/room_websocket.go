@@ -19,6 +19,7 @@ func (server *Server) roomWebsocket(writer http.ResponseWriter, request *http.Re
 	if err != nil {
 		return
 	}
+	defer server.trackBrowserSocket(request, connection)()
 	subscription := server.rooms.events.Subscribe(id, 256)
 	ctx, cancel := context.WithCancel(request.Context())
 	defer func() { cancel(); subscription.Close(); _ = connection.Close(websocket.StatusNormalClosure, "") }()

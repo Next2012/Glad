@@ -36,7 +36,6 @@
 .codex-question-card :focus-visible { outline-offset: -2px; }
 .room-entry.user .room-entry-bubble { --user-bubble: color-mix(in srgb, var(--primary) 23%, var(--surface)); color: var(--text); background: var(--user-bubble); border-color: color-mix(in srgb, var(--primary) 35%, var(--line)); }
 .room-entry.user.collapsible:not(.expanded) .room-entry-text::after { background: linear-gradient(transparent, var(--user-bubble)); }
-.room-entry.collapsible:not(.expanded) .room-entry-bubble::after { content: 'Show more ↓'; display: block; padding-top: 7px; color: var(--primary); font-size: 11px; text-align: right; }
 html[data-theme="light"] .room-entry.user .room-entry-bubble { --user-bubble: #e8f3ff; color: #173b61; border-color: #b8d9fb; }
 html[data-theme="light"] :is(.room-source-context-button, .room-context-chip, .room-quote-preview) { background: var(--surface-soft); color: var(--text); border-color: var(--line); }
 html[data-theme="light"] .attachment-status { color: #875a0b; }

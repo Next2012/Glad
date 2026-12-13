@@ -46,6 +46,10 @@ func (p *AntigravityProvider) updateLocked(params map[string]any) {
 			return
 		}
 		key := kind + ":" + stringValue(update["messageId"])
+		if p.streams[key] == nil && len(p.streams) > 0 {
+			p.completeStreamsLocked()
+			p.streams = map[string]*antigravityStream{}
+		}
 		stream := p.streams[key]
 		if stream == nil {
 			stream = &antigravityStream{id: newUUID()}
@@ -66,6 +70,10 @@ func (p *AntigravityProvider) updateLocked(params map[string]any) {
 			p.scheduleSettleLocked()
 		}
 	case "tool_call", "tool_call_update":
+		if kind == "tool_call" {
+			p.completeStreamsLocked()
+			p.streams = map[string]*antigravityStream{}
+		}
 		if p.turnID == "" {
 			return
 		}
@@ -96,6 +104,7 @@ func (p *AntigravityProvider) updateLocked(params map[string]any) {
 				tool[key] = antigravityBoundValue(value, &budget)
 			}
 		}
+		tool["command"] = antigravityToolCommand(tool["rawInput"])
 		tool["toolName"] = firstNonEmpty(stringValue(tool["name"]), stringValue(tool["title"]), "Tool")
 		if strings.Contains(strings.ToLower(stringValue(tool["toolName"])), "subagent") {
 			p.invalidateSubagentDirectory()
@@ -565,4 +574,10 @@ func antigravityPlanEntries(value any) []map[string]any {
 		entries = append(entries, map[string]any{"step": entry["content"], "content": entry["content"], "status": antigravityPlanStatus(entry["status"]), "priority": entry["priority"]})
 	}
 	return entries
+}
+
+func antigravityToolCommand(input any) string {
+	values := mapValue(input)
+	text := firstNonEmpty(stringValue(values["CommandLine"]), stringValue(values["command"]), stringValue(values["Path"]), stringValue(values["path"]), stringValue(values["query"]), stringValue(input))
+	return agySubagentText(strings.Join(strings.Fields(text), " "), 240)
 }

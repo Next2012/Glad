@@ -214,7 +214,7 @@ func (server *Server) decorateHistoryItem(item *lobbyHistoryItem, tool ToolInfo)
 	stored, exists, err := server.sessions.names.lookup(tool.Key, item.Cwd, item.ID)
 	if err == nil && exists && strings.TrimSpace(stored.Name) != "" {
 		item.Title = stored.Name
-	} else if tool.Key == "codex" && item.Title == "codex" {
+	} else if (tool.Key == "codex" || tool.Key == "antigravity") && item.Title == tool.Key {
 		// listThreadPage supplies the window default when no name was saved.
 		// In the lobby, an unnamed conversation uses its prompt summary.
 		item.Title = ""

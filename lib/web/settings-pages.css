@@ -1,11 +1,19 @@
 #settings-modal {max-width:980px;padding:0;overflow:hidden;display:flex;flex-direction:column;height:min(760px,calc(100dvh - 48px));max-height:calc(100dvh - 48px)}
-.settings-modal-header {padding:22px 24px;margin:0;border-bottom:1px solid var(--border-color,rgba(128,128,128,.18));align-items:center}
+.settings-modal-header {padding:22px 24px;margin:0;border-bottom:1px solid var(--line,rgba(128,128,128,.18));align-items:center}
 .settings-layout {display:grid;grid-template-columns:220px minmax(0,1fr);min-height:0;flex:1;overflow:hidden}
 .settings-nav {padding:16px 12px;background:rgba(128,128,128,.06);border-right:1px solid rgba(128,128,128,.15)}
 .settings-nav-card {display:flex;align-items:center;gap:12px;width:100%;border:0;border-radius:10px;padding:12px 10px;margin:3px 0;text-align:left;background:transparent;color:var(--text);font:inherit;font-size:14px;cursor:pointer}
 .settings-nav-card.active {background:rgba(0,122,255,.13);color:#3295ff}
 .settings-nav-icon {display:grid;place-items:center;width:30px;height:30px;flex-shrink:0;border-radius:8px;color:#fff;font-size:19px;background:#6873ed}
-.settings-nav-icon.serverchan {background:#34a476}.settings-nav-icon.skillhub {background:#a15fde}.settings-nav-icon.agentworkbench {background:#087fe7}
+.settings-nav-icon.password {background:#f08c00}.settings-nav-icon.serverchan {background:#34a476}.settings-nav-icon.skillhub {background:#a15fde}.settings-nav-icon.agentworkbench {background:#087fe7}
+.password-status-row {display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;border:1px solid var(--line,rgba(128,128,128,.2));border-radius:12px;background:var(--surface-soft,rgba(128,128,128,.05));margin-bottom:16px}
+.password-status-badge {display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:600;background:rgba(128,128,128,.16);color:var(--text-dim)}
+.password-status-badge.enabled {background:color-mix(in srgb,var(--success,#34c759) 15%,transparent);color:var(--success,#34c759)}
+.password-field-row {display:flex;gap:8px;align-items:center}
+.password-field-row input {flex:1;min-width:0}
+.password-cli-tip {margin-top:16px;padding:10px 12px;border:1px solid var(--line,rgba(128,128,128,.18));border-radius:10px;background:var(--surface-soft,rgba(128,128,128,.05));font-size:12px;color:var(--text-dim);line-height:1.5}
+.password-cli-tip code {padding:2px 6px;border-radius:5px;background:rgba(128,128,128,.15);font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--text)}
+.settings-page [hidden] {display:none}
 .settings-chevron {margin-left:auto;color:var(--text-dim)}
 .settings-content {padding:24px;overflow-y:auto;min-width:0;min-height:0}
 .settings-page {padding:0;border:0}.settings-page[hidden] {display:none}

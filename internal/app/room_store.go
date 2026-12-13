@@ -22,19 +22,26 @@ var (
 // RoomRecord is the persisted, provider-independent group-chat index. Assistant
 // text and attachments deliberately never enter this structure: session-native
 // history remains the source of truth for those values.
+type RoomMCPShareConfig struct {
+	Enabled   bool   `json:"enabled"`
+	Password  string `json:"password"`
+	UpdatedAt int64  `json:"updatedAt"`
+}
+
 type RoomRecord struct {
-	SupervisorMemberID            string             `json:"supervisorMemberId,omitempty"`
-	Actions                       []RoomActionRecord `json:"actions,omitempty"`
-	SchemaVersion                 int                `json:"schemaVersion"`
-	ID                            string             `json:"id"`
-	Name                          string             `json:"name"`
-	CreatedAt                     int64              `json:"createdAt"`
-	UpdatedAt                     int64              `json:"updatedAt"`
-	NextSequence                  int64              `json:"nextSequence"`
-	ServerChanNotificationEnabled bool               `json:"serverChanNotificationEnabled,omitempty"`
-	Draft                         bool               `json:"draft,omitempty"`
-	Members                       []RoomMemberRecord `json:"members"`
-	Entries                       []RoomEntryRecord  `json:"entries"`
+	MCPShare                      *RoomMCPShareConfig `json:"mcpShare,omitempty"`
+	SupervisorMemberID            string              `json:"supervisorMemberId,omitempty"`
+	Actions                       []RoomActionRecord  `json:"actions,omitempty"`
+	SchemaVersion                 int                 `json:"schemaVersion"`
+	ID                            string              `json:"id"`
+	Name                          string              `json:"name"`
+	CreatedAt                     int64               `json:"createdAt"`
+	UpdatedAt                     int64               `json:"updatedAt"`
+	NextSequence                  int64               `json:"nextSequence"`
+	ServerChanNotificationEnabled bool                `json:"serverChanNotificationEnabled,omitempty"`
+	Draft                         bool                `json:"draft,omitempty"`
+	Members                       []RoomMemberRecord  `json:"members"`
+	Entries                       []RoomEntryRecord   `json:"entries"`
 }
 
 type RoomMemberRecord struct {

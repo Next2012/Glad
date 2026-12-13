@@ -28,6 +28,8 @@ func Run(args []string, version string, assets fs.FS) error {
 			return runTools(args[1:])
 		case "config":
 			return runConfig(args[1:])
+		case "password":
+			return runPassword(args[1:])
 		case "mcp":
 			return runGladMCP()
 		case "sessions":
@@ -143,4 +145,34 @@ func runConfig(args []string) error {
 		return nil
 	}
 	return fmt.Errorf("usage: glad config [get [key] | set key value]")
+}
+
+func runPassword(args []string) error {
+	if len(args) != 1 {
+		return fmt.Errorf("Usage: glad password <clear|status>")
+	}
+	auth, err := OpenAuthManager()
+	if err != nil {
+		return err
+	}
+	switch args[0] {
+	case "clear":
+		if err := auth.SetPassword(""); err != nil {
+			return err
+		}
+		fmt.Println("Web access password cleared. Running Glad servers reload this change automatically.")
+	case "status":
+		_, err := auth.snapshot()
+		if err != nil {
+			return fmt.Errorf("Authentication file unreadable; access is locked: %w", err)
+		}
+		if auth.PasswordEnabled() {
+			fmt.Println("Web access password is enabled.")
+		} else {
+			fmt.Println("Web access password is not enabled.")
+		}
+	default:
+		return fmt.Errorf("Usage: glad password <clear|status>")
+	}
+	return nil
 }

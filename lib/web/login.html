@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Glad - Sign In</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#000000">
+    <script src="/bootstrap.js"></script>
+    <link rel="icon" type="image/png" sizes="1254x1254" href="/glad-app-icon.png?v=full-bleed">
+    <link rel="apple-touch-icon" sizes="1254x1254" href="/glad-app-icon.png?v=full-bleed">
+    <style>
+        :root {
+            --bg: #07080a;
+            --card-bg: #16181d;
+            --surface-soft: rgba(255, 255, 255, .07);
+            --text: #f5f7fa;
+            --text-dim: #9aa3b2;
+            --line: rgba(255, 255, 255, .11);
+            --primary: #0a84ff;
+            --primary-hover: #2994ff;
+            --danger: #ff6961;
+            --input-bg: rgba(255, 255, 255, .06);
+            --shadow: 0 24px 64px rgba(0, 0, 0, .5);
+            color-scheme: dark;
+        }
+        html[data-theme="light"] {
+            --bg: #f3f5f8;
+            --card-bg: #ffffff;
+            --surface-soft: rgba(15, 23, 42, .05);
+            --text: #172033;
+            --text-dim: #667085;
+            --line: rgba(15, 23, 42, .12);
+            --primary: #007aff;
+            --primary-hover: #0066d6;
+            --danger: #d92d20;
+            --input-bg: #f5f7fa;
+            --shadow: 0 20px 54px rgba(15, 23, 42, .1);
+            color-scheme: light;
+        }
+        * { box-sizing: border-box; }
+        html, body {
+            margin: 0;
+            padding: 0;
+            min-height: 100%;
+            background: var(--bg);
+            color: var(--text);
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            -webkit-font-smoothing: antialiased;
+        }
+        body {
+            min-height: 100dvh;
+            display: grid;
+            place-items: center;
+            padding: max(20px, env(safe-area-inset-top)) 16px max(20px, env(safe-area-inset-bottom));
+        }
+        .login-card {
+            width: min(390px, 100%);
+            padding: 32px 28px 28px;
+            border: 1px solid var(--line);
+            border-radius: 22px;
+            background: var(--card-bg);
+            box-shadow: var(--shadow);
+        }
+        .login-brand {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            text-align: center;
+            margin-bottom: 24px;
+        }
+        .login-logo {
+            width: 60px;
+            height: 60px;
+            border-radius: 16px;
+            object-fit: cover;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, .2);
+            margin-bottom: 14px;
+        }
+        .login-brand h1 {
+            margin: 0;
+            font-size: 22px;
+            font-weight: 700;
+            letter-spacing: -.01em;
+        }
+        .login-brand p {
+            margin: 6px 0 0;
+            font-size: 13px;
+            color: var(--text-dim);
+            line-height: 1.45;
+        }
+        .field-label {
+            display: block;
+            margin-bottom: 7px;
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--text-dim);
+        }
+        .password-wrap {
+            position: relative;
+            display: flex;
+            align-items: center;
+        }
+        .password-input {
+            width: 100%;
+            height: 46px;
+            padding: 0 46px 0 14px;
+            border: 1px solid var(--line);
+            border-radius: 12px;
+            background: var(--input-bg);
+            color: var(--text);
+            font: inherit;
+            font-size: 15px;
+            outline: none;
+            transition: border-color .15s ease, box-shadow .15s ease;
+        }
+        .password-input:focus {
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 18%, transparent);
+        }
+        .toggle-vis {
+            position: absolute;
+            right: 6px;
+            width: 34px;
+            height: 34px;
+            display: grid;
+            place-items: center;
+            border: 0;
+            border-radius: 9px;
+            background: transparent;
+            color: var(--text-dim);
+            cursor: pointer;
+            padding: 0;
+        }
+        .toggle-vis:hover {
+            background: var(--surface-soft);
+            color: var(--text);
+        }
+        .toggle-vis svg {
+            width: 18px;
+            height: 18px;
+            fill: none;
+            stroke: currentColor;
+            stroke-width: 1.9;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+        }
+        .login-error {
+            min-height: 20px;
+            margin: 10px 0 0;
+            font-size: 13px;
+            line-height: 1.4;
+            color: var(--danger);
+        }
+        .login-error:empty {
+            min-height: 0;
+            margin: 0;
+        }
+        .submit-btn {
+            width: 100%;
+            height: 46px;
+            margin-top: 16px;
+            border: 0;
+            border-radius: 12px;
+            background: var(--primary);
+            color: #fff;
+            font: inherit;
+            font-size: 15px;
+            font-weight: 650;
+            cursor: pointer;
+            transition: background .15s ease, opacity .15s ease, transform .1s ease;
+        }
+        .submit-btn:hover:not(:disabled) {
+            background: var(--primary-hover);
+        }
+        .submit-btn:active:not(:disabled) {
+            transform: translateY(1px);
+        }
+        .submit-btn:disabled {
+            opacity: .6;
+            cursor: default;
+        }
+        .login-hint {
+            margin: 18px 0 0;
+            text-align: center;
+            font-size: 11px;
+            color: var(--text-dim);
+            line-height: 1.5;
+        }
+        .login-hint code {
+            padding: 2px 6px;
+            border-radius: 6px;
+            background: var(--surface-soft);
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            font-size: 11px;
+        }
+    </style>
+</head>
+<body>
+    <main class="login-card" role="main">
+        <div class="login-brand">
+            <img class="login-logo" src="/glad-app-icon.png?v=full-bleed" alt="Glad">
+            <h1>Glad</h1>
+            <p>Enter your access password to continue</p>
+        </div>
+        <form id="login-form" novalidate>
+            <label class="field-label" for="login-password">Password</label>
+            <div class="password-wrap">
+                <input id="login-password" class="password-input" type="password" name="password"
+                    autocomplete="current-password" placeholder="Enter password" required autofocus>
+                <button id="toggle-password" class="toggle-vis" type="button" aria-label="Show password" aria-pressed="false">
+                    <svg id="eye-icon" viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/>
+                        <circle cx="12" cy="12" r="3"/>
+                    </svg>
+                </button>
+            </div>
+            <p id="login-error" class="login-error" role="alert"></p>
+            <button id="login-submit" class="submit-btn" type="submit">Unlock</button>
+        </form>
+        <p class="login-hint">Forgot password? Run <code>glad password clear</code> on the host.</p>
+    </main>
+    <script>
+        (() => {
+            const form = document.getElementById('login-form');
+            const input = document.getElementById('login-password');
+            const toggle = document.getElementById('toggle-password');
+            const eyeIcon = document.getElementById('eye-icon');
+            const errorEl = document.getElementById('login-error');
+            const submitBtn = document.getElementById('login-submit');
+
+            function safeNextUrl() {
+                const raw = new URLSearchParams(window.location.search).get('next') || '';
+                if (!raw || !raw.startsWith('/') || raw.startsWith('//') || /[\\\r\n]/.test(raw)) return '/';
+                try {
+                    const parsed = new URL(raw, window.location.origin);
+                    if (parsed.origin !== window.location.origin) return '/';
+                    if (parsed.pathname === '/login' || parsed.pathname === '/login.html') return '/';
+                    return parsed.pathname + parsed.search + parsed.hash;
+                } catch (_) {
+                    return '/';
+                }
+            }
+
+            toggle.addEventListener('click', () => {
+                const showing = input.type === 'text';
+                input.type = showing ? 'password' : 'text';
+                toggle.setAttribute('aria-pressed', String(!showing));
+                toggle.setAttribute('aria-label', showing ? 'Show password' : 'Hide password');
+                eyeIcon.innerHTML = showing
+                    ? '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>'
+                    : '<path d="M17.94 17.94A10.94 10.94 0 0 1 12 19c-6.5 0-10-7-10-7a21.8 21.8 0 0 1 5.06-5.94"/><path d="M9.9 4.24A10.94 10.94 0 0 1 12 5c6.5 0 10 7 10 7a21.8 21.8 0 0 1-3.17 4.49"/><path d="M1 1l22 22"/>';
+                input.focus();
+            });
+
+            form.addEventListener('submit', async event => {
+                event.preventDefault();
+                const password = input.value;
+                errorEl.textContent = '';
+                if (!password) {
+                    errorEl.textContent = 'Please enter your password.';
+                    input.focus();
+                    return;
+                }
+                submitBtn.disabled = true;
+                submitBtn.textContent = 'Signing in…';
+                try {
+                    const response = await fetch('/api/auth/login', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ password })
+                    });
+                    const data = await response.json().catch(() => ({}));
+                    if (!response.ok || data.success === false) {
+                        throw new Error(data.error || (response.status === 429 ? 'Too many login attempts. Try again later.' : 'Invalid password.'));
+                    }
+                    window.location.replace(safeNextUrl());
+                } catch (error) {
+                    errorEl.textContent = error.message || 'Sign in failed.';
+                    submitBtn.disabled = false;
+                    submitBtn.textContent = 'Unlock';
+                    input.select();
+                    input.focus();
+                }
+            });
+        })();
+    </script>
+</body>
+</html>

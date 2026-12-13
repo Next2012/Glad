@@ -354,6 +354,7 @@ func (manager *RoomManager) list(activeOnly bool) ([]map[string]any, error) {
 				"updatedAt": room.UpdatedAt, "memberCount": activeMembers,
 				"messageCount": messageCount, "draft": room.Draft,
 				"serverChanNotificationEnabled": room.ServerChanNotificationEnabled,
+				"mcpShareEnabled":               room.MCPShare != nil && room.MCPShare.Enabled,
 			}
 			if activeOnly {
 				metadata["sessionIds"] = liveSessionIDs
@@ -508,6 +509,7 @@ func (manager *RoomManager) CopyHistory(id string) (RoomRecord, error) {
 		return RoomRecord{}, err
 	}
 	room.ID = newUUID()
+	room.MCPShare = nil
 	room.CreatedAt, room.UpdatedAt = millis(), millis()
 	room.Draft = false
 	for index := range room.Members {
@@ -809,6 +811,7 @@ func (manager *RoomManager) roomView(id string, history bool, page *roomPageQuer
 		"schemaVersion": room.SchemaVersion, "id": id, "historyId": room.ID, "name": room.Name,
 		"createdAt": room.CreatedAt, "updatedAt": room.UpdatedAt, "draft": room.Draft,
 		"serverChanNotificationEnabled": room.ServerChanNotificationEnabled,
+		"mcpShareEnabled":               room.MCPShare != nil && room.MCPShare.Enabled,
 		"members":                       members, "entries": entries,
 		"supervisorMemberId": room.SupervisorMemberID,
 	}

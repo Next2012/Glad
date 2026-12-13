@@ -187,7 +187,7 @@ test('lobby assets and primary dialogs remain usable', async ({ page }, testInfo
   const headerActionTitles = await (await conversationView(page)).locator('.header-action-btn').evaluateAll(buttons =>
     buttons.map(button => button.title)
   );
-  expect(headerActionTitles).toEqual(['New AI session', 'New group chat', '历史对话', 'New scheduled task', 'Usage dashboard', 'Settings']);
+  expect(headerActionTitles).toEqual(['New AI session', 'New group chat', 'Session history', 'New scheduled task', 'Usage dashboard', 'Settings']);
 
   const layout = await (await conversationView(page)).evaluate(() => ({
     bodyWidth: document.body.scrollWidth,
@@ -369,7 +369,7 @@ test('legacy tiled workspace opens a draggable focus dialog through its explicit
 
   await codexTile.getByRole('button', { name: 'Connect' }).click();
   await expect.poll(async () => page.evaluate(() => sessionPollTimer !== null)).toBe(true);
-  await (await conversationView(page)).getByTitle('History').click();
+  await (await conversationView(page)).getByTitle('History', { exact: true }).click();
   await expect((await conversationView(page)).locator('#history-view')).toHaveClass(/active/);
   await expect.poll(async () => page.evaluate(() => sessionPollTimer === null)).toBe(true);
   await page.getByRole('button', { name: 'Return to tiled view' }).click();
@@ -1544,7 +1544,7 @@ test('Codex shows per-turn context energy and context compaction controls', asyn
   });
 
   const meter = (await conversationView(page)).locator('.codex-context-meter');
-  await expect(meter).toHaveText('213K / 258K（83%）');
+  await expect(meter).toHaveText('213K / 258K (83%)');
   await expect(meter).toHaveAttribute('style', /83%/);
   const meterColors = await meter.evaluate(element => ({
     color: getComputedStyle(element).color,

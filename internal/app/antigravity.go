@@ -699,9 +699,15 @@ func (p *AntigravityProvider) finishTurnLocked(status string, err error) {
 	}
 	for id, tool := range p.tools {
 		if stringValue(tool["status"]) == "in_progress" || stringValue(tool["status"]) == "pending" {
-			if status != "completed" {
-				p.session.patchMessage(id, map[string]any{"status": "cancelled", "toolStatus": "cancelled", "streaming": false})
+			if status == "completed" && boolValue(mapValue(tool["rawInput"])["IsDaemon"]) {
+				continue
 			}
+			toolStatus := "completed"
+			if status != "completed" {
+				toolStatus = "cancelled"
+			}
+			tool["status"], tool["toolStatus"], tool["streaming"] = toolStatus, toolStatus, false
+			p.session.patchMessage(id, map[string]any{"status": toolStatus, "toolStatus": toolStatus, "streaming": false, "completedAtMs": millis()})
 		}
 	}
 	message := map[string]any{"kind": "turn-end", "status": status, "turnStatus": status, "durationMs": millis() - p.started, "context": antigravityContext(p.usage)}

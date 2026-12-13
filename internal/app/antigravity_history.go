@@ -77,9 +77,12 @@ func (p *AntigravityProvider) reduceReplayLocked(update map[string]any) {
 			replay.streams = map[string]*antigravityStream{}
 			replay.messages = append(replay.messages, antigravityReplayMessage(replay, map[string]any{"kind": "turn-start"}))
 		}
+		if replay.streams[key] == nil && len(replay.streams) > 0 {
+			replay.streams = map[string]*antigravityStream{}
+		}
 		stream := replay.streams[key]
 		if stream == nil {
-			stream = &antigravityStream{id: "agy-history-message-" + antigravityHistoryHash(replay.sessionID+":"+replay.turnID+":"+key)}
+			stream = &antigravityStream{id: "agy-history-message-" + antigravityHistoryHash(replay.sessionID+":"+replay.turnID+":"+key+":"+fmt.Sprint(len(replay.messages)))}
 			replay.streams[key] = stream
 			stream.replayed = antigravityReplayMessage(replay, map[string]any{"id": stream.id, "kind": messageKind, "text": "", "streaming": false})
 			replay.messages = append(replay.messages, stream.replayed)
@@ -93,6 +96,9 @@ func (p *AntigravityProvider) reduceReplayLocked(update map[string]any) {
 		}
 		stream.replayed["text"] = stream.text.String()
 	case "tool_call", "tool_call_update":
+		if kind == "tool_call" {
+			replay.streams = map[string]*antigravityStream{}
+		}
 		id := stringValue(update["toolCallId"])
 		if id == "" {
 			return
@@ -115,13 +121,25 @@ func (p *AntigravityProvider) reduceReplayLocked(update map[string]any) {
 				tool[key] = antigravityBoundValue(value, &budget)
 			}
 		}
+		tool["command"] = antigravityToolCommand(tool["rawInput"])
 		tool["toolName"] = firstNonEmpty(stringValue(tool["name"]), stringValue(tool["title"]), "Tool")
 		tool["toolStatus"] = tool["status"]
 		tool["input"] = tool["rawInput"]
 		tool["output"] = tool["rawOutput"]
 		tool["text"] = antigravityToolText(tool)
 	case "plan":
-		replay.messages = append(replay.messages, antigravityReplayMessage(replay, map[string]any{"kind": "task-plan", "plan": antigravityPlanEntries(update["entries"]), "steps": antigravityPlanEntries(update["entries"]), "planTurnStatus": "completed"}))
+		var plan map[string]any
+		for _, message := range replay.messages {
+			if message["kind"] == "task-plan" && message["turnId"] == replay.turnID {
+				plan = message
+				break
+			}
+		}
+		if plan == nil {
+			plan = antigravityReplayMessage(replay, map[string]any{"kind": "task-plan", "planTurnStatus": "completed"})
+			replay.messages = append(replay.messages, plan)
+		}
+		plan["plan"], plan["steps"] = antigravityPlanEntries(update["entries"]), antigravityPlanEntries(update["entries"])
 	}
 	// Keep a bounded normalized history; the original remains owned by agy.
 	if len(replay.messages) > 10000 {
@@ -142,6 +160,11 @@ func antigravityReplayMessage(replay *antigravityReplay, message map[string]any)
 	return message
 }
 func antigravityFinishReplay(replay *antigravityReplay) []map[string]any {
+	for _, tool := range replay.tools {
+		if (tool["status"] == "pending" || tool["status"] == "in_progress") && !boolValue(mapValue(tool["rawInput"])["IsDaemon"]) {
+			tool["status"], tool["toolStatus"], tool["streaming"] = "completed", "completed", false
+		}
+	}
 	messages := replay.messages
 	if replay.turnID != "" {
 		messages = append(messages, antigravityReplayMessage(replay, map[string]any{"id": "agy-history-end-" + antigravityHistoryHash(replay.sessionID+":"+replay.turnID), "kind": "turn-end", "status": "completed", "turnStatus": "completed"}))
@@ -153,6 +176,8 @@ func (p *AntigravityProvider) Resume(ctx context.Context, id string) error {
 	if id == "" || len(id) > 256 || strings.ContainsAny(id, "\r\n\x00") {
 		return errors.New("invalid Antigravity session id")
 	}
+	finishNameRestore := p.session.beginNameRestore(id)
+	defer finishNameRestore()
 	p.opMu.Lock()
 	defer p.opMu.Unlock()
 	if err := p.start(ctx); err != nil {
@@ -214,11 +239,15 @@ func (p *AntigravityProvider) Resume(ctx context.Context, id string) error {
 	if err == nil && replay.title != "" {
 		p.session.setAutomaticName(replay.title)
 	}
+	restoredID := p.nativeID
 	p.mu.Unlock()
 	// A failed load can have mutated the native process before reporting failure.
 	// Restore the old native identity on the next input; keep the old UI history.
 	if err != nil {
 		p.recycle(generation)
+	}
+	if err == nil {
+		err = p.session.restoreConversationName(restoredID)
 	}
 	return err
 }
@@ -254,8 +283,16 @@ func (p *AntigravityProvider) listSessions(ctx context.Context, cursor string, a
 	items := []map[string]any{}
 	for _, entry := range mapsFromAny(firstNonNil(result["sessions"], result["items"])) {
 		item := cloneMap(entry)
-		item["id"] = firstNonEmpty(stringValue(entry["sessionId"]), stringValue(entry["id"]))
-		item["name"] = entry["title"]
+		id := firstNonEmpty(stringValue(entry["sessionId"]), stringValue(entry["id"]))
+		title := stringValue(entry["title"])
+		cwd := firstNonEmpty(stringValue(entry["cwd"]), stringValue(params["cwd"]), p.session.WorkingDirectory)
+		if p.session.names != nil && id != "" {
+			_ = p.session.names.registerNativeName("antigravity", cwd, id, title)
+			if stored, exists, err := p.session.names.lookup("antigravity", cwd, id); err == nil && exists {
+				title = sessionNameOrDefault("antigravity", stored.Name)
+			}
+		}
+		item["id"], item["title"], item["name"] = id, title, title
 		items = append(items, item)
 	}
 	p.mu.Lock()

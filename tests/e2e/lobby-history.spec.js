@@ -115,13 +115,13 @@ test('lobby history supports CLI/date filtering, preview, and continuous multi-r
   await page.locator(`[data-history-restore-key="${firstKey}"]`).click();
   await expect(page.locator(`[data-history-card-key="${firstKey}"]`)).toHaveClass(/state-restored/, { timeout: 20000 });
   await expect(page.locator('#lobby-history-view')).toHaveClass(/active/);
-  await expect(page.locator('#lobby-history-restored-badge')).toHaveText('已恢复 1');
+  await expect(page.locator('#lobby-history-restored-badge')).toHaveText('Restored 1');
 
   // Restore #2 continuously without leaving history view.
   await page.locator(`[data-history-restore-key="${secondKey}"]`).click();
   await expect(page.locator(`[data-history-card-key="${secondKey}"]`)).toHaveClass(/state-restored/, { timeout: 20000 });
   await expect(page.locator('#lobby-history-view')).toHaveClass(/active/);
-  await expect(page.locator('#lobby-history-restored-badge')).toHaveText('已恢复 2');
+  await expect(page.locator('#lobby-history-restored-badge')).toHaveText('Restored 2');
 
   // Switch to Antigravity tab, test date filter, and continuously restore a 3rd session!
   await page.locator('[data-history-tool="antigravity"]').click();
@@ -134,7 +134,7 @@ test('lobby history supports CLI/date filtering, preview, and continuous multi-r
   await page.locator(`[data-history-restore-key="${agyKey}"]`).click();
   await expect(page.locator(`[data-history-card-key="${agyKey}"]`)).toHaveClass(/state-restored/, { timeout: 20000 });
   await expect(page.locator('#lobby-history-view')).toHaveClass(/active/);
-  await expect(page.locator('#lobby-history-restored-badge')).toHaveText('已恢复 3');
+  await expect(page.locator('#lobby-history-restored-badge')).toHaveText('Restored 3');
 
   // Click Back to Lobby -> exits history view and shows all 3 restored sessions.
   await page.click('#lobby-history-back-btn');
@@ -168,6 +168,6 @@ test('startup restore banner polls until restoring completes', async ({ page }) 
   await page.goto('/', { waitUntil: 'networkidle' });
   const banner = page.locator('#lobby-restore-banner');
   await expect(banner).toBeVisible();
-  await expect(banner).toContainText('正在恢复上次会话 (1/3)');
+  await expect(banner).toContainText('Restoring previous sessions (1/3)');
   await expect(banner).toBeHidden({ timeout: 5000 });
 });
