@@ -10,6 +10,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.19.0] - 2026-12-13
+
+### Added
+
+- Add optional global web access password protection (disabled by default) stored in `~/.glad/auth.json` with PBKDF2-SHA256 hashing, dedicated `/login` page, Settings Password management, live WebSocket revocation, and instant CLI clearing via `glad password clear` (plus `glad password status`).
+- Add per-group LAN MCP sharing over standard Streamable HTTP (`/api/mcp/rooms/{roomId}`) with per-group Bearer passwords, strict single-room read-only isolation, and a group modal with random password generation, LAN address picker, and one-click copy for MCP URL, Authorization header, Claude Code, Codex, and Cursor/generic MCP configs.
+- Add syntax highlighting and header copy buttons to Markdown code blocks, hover copy buttons on conversation messages, and floating "Back to bottom" controls across Claude, Codex, Antigravity, and group chat views.
+
+### Changed
+
+- Redesign Antigravity subagent presentation to attach subagents inline within their originating turns/tool calls, show a transient active pill in the attention rail only while running, inspect full transcripts in a dedicated modal, and poll only when active.
+- Unify web UI copy into English, refine light-theme contrast and design tokens, standardize modal `Escape` closing and themed notifications, and relax group chat message auto-folding and desktop left gutter spacing.
+
+### Fixed
+
+- Fix Antigravity terminal resume list to show custom renamed session titles from `SessionNameStore` and preserve stored names during resume.
+- Fix Antigravity turn timeline ordering around tool calls, duplicate task-plan cards on replay, top plan dock & working indicator placement, tools stuck in running state after turn completion, paired subagent tool/result transcripts, diff header coloring, and IME composition handling in the composer.
+
 ## [2.18.0] - 2026-12-08
 
 ### Added
