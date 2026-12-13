@@ -10,6 +10,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.19.1] - 2026-12-13
+
+### Changed
+
+- Replace the text-wrapping message copy button with a clean, top-right aligned 28x28 copy/check icon button.
+- Replace mixed Unicode and emoji icons in the Settings sidebar with a unified, vertically aligned 16x16 SVG icon set.
+
+### Fixed
+
+- Prevent desktop group and member lists from jumping, flickering, or reordering during streaming and polling by deduplicating DOM updates in the group members modal, mention picker, and lobby lists, using constant-height group headers, keeping sidebar group order stable, aligning group member order with join order (while preserving custom drag order), and adding deterministic ID tie-breaking to `SessionManager.List`.
+
 ## [2.19.0] - 2026-12-13
 
 ### Added
