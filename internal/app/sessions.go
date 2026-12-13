@@ -622,7 +622,13 @@ func (manager *SessionManager) List() []map[string]any {
 	for _, session := range items {
 		result = append(result, session.listItem())
 	}
-	sort.Slice(result, func(i, j int) bool { return numberInt64(result[i]["startTime"]) < numberInt64(result[j]["startTime"]) })
+	sort.Slice(result, func(i, j int) bool {
+		leftTime, rightTime := numberInt64(result[i]["startTime"]), numberInt64(result[j]["startTime"])
+		if leftTime != rightTime {
+			return leftTime < rightTime
+		}
+		return stringValue(result[i]["id"]) < stringValue(result[j]["id"])
+	})
 	return result
 }
 

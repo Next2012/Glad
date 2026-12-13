@@ -2,10 +2,16 @@
 .settings-modal-header {padding:22px 24px;margin:0;border-bottom:1px solid var(--line,rgba(128,128,128,.18));align-items:center}
 .settings-layout {display:grid;grid-template-columns:220px minmax(0,1fr);min-height:0;flex:1;overflow:hidden}
 .settings-nav {padding:16px 12px;background:rgba(128,128,128,.06);border-right:1px solid rgba(128,128,128,.15)}
-.settings-nav-card {display:flex;align-items:center;gap:12px;width:100%;border:0;border-radius:10px;padding:12px 10px;margin:3px 0;text-align:left;background:transparent;color:var(--text);font:inherit;font-size:14px;cursor:pointer}
+.settings-nav-card {display:flex;align-items:center;gap:11px;width:100%;border:0;border-radius:10px;padding:9px 10px;margin:2px 0;text-align:left;background:transparent;color:var(--text);font:inherit;font-size:14px;font-weight:500;cursor:pointer;transition:background-color .14s ease,color .14s ease}
+.settings-nav-card:hover {background:rgba(128,128,128,.09)}
 .settings-nav-card.active {background:rgba(0,122,255,.13);color:#3295ff}
-.settings-nav-icon {display:grid;place-items:center;width:30px;height:30px;flex-shrink:0;border-radius:8px;color:#fff;font-size:19px;background:#6873ed}
-.settings-nav-icon.password {background:#f08c00}.settings-nav-icon.serverchan {background:#34a476}.settings-nav-icon.skillhub {background:#a15fde}.settings-nav-icon.agentworkbench {background:#087fe7}
+.settings-nav-label {flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.2}
+.settings-nav-icon {display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;flex-shrink:0;border-radius:8px;color:#fff;background:linear-gradient(180deg,#6f7bf5,#5865e6);box-shadow:inset 0 1px 0 rgba(255,255,255,.22)}
+.settings-nav-icon svg {width:16px;height:16px;display:block;flex-shrink:0}
+.settings-nav-icon.password {background:linear-gradient(180deg,#f59e0b,#d97706)}
+.settings-nav-icon.serverchan {background:linear-gradient(180deg,#22c55e,#16a34a)}
+.settings-nav-icon.skillhub {background:linear-gradient(180deg,#a855f7,#8b5cf6)}
+.settings-nav-icon.agentworkbench {background:linear-gradient(180deg,#0ea5e9,#0284c7)}
 .password-status-row {display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;border:1px solid var(--line,rgba(128,128,128,.2));border-radius:12px;background:var(--surface-soft,rgba(128,128,128,.05));margin-bottom:16px}
 .password-status-badge {display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:600;background:rgba(128,128,128,.16);color:var(--text-dim)}
 .password-status-badge.enabled {background:color-mix(in srgb,var(--success,#34c759) 15%,transparent);color:var(--success,#34c759)}
@@ -14,7 +20,8 @@
 .password-cli-tip {margin-top:16px;padding:10px 12px;border:1px solid var(--line,rgba(128,128,128,.18));border-radius:10px;background:var(--surface-soft,rgba(128,128,128,.05));font-size:12px;color:var(--text-dim);line-height:1.5}
 .password-cli-tip code {padding:2px 6px;border-radius:5px;background:rgba(128,128,128,.15);font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--text)}
 .settings-page [hidden] {display:none}
-.settings-chevron {margin-left:auto;color:var(--text-dim)}
+.settings-chevron {display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;margin-left:auto;flex-shrink:0;color:var(--text-dim);opacity:.6}
+.settings-chevron svg {width:14px;height:14px;display:block}
 .settings-content {padding:24px;overflow-y:auto;min-width:0;min-height:0}
 .settings-page {padding:0;border:0}.settings-page[hidden] {display:none}
 .settings-back {display:none}
