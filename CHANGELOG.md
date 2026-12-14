@@ -10,6 +10,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.19.2] - 2026-12-14
+
+### Added
+
+- Show real-time `Running`, `Approval`, `Input`, and `Error` status badges on session cards (both inside groups and standalone), synced immediately via WebSocket room list updates.
+
+### Fixed
+
+- Restore active groups and their live member session bindings automatically when Glad restarts.
+- Automatically remove abandoned empty placeholder groups (`New group`) after switching to a resumed or forked historical group.
+- Fix desktop group chat message selection circles overlapping member avatars on hover and selection.
+
 ## [2.19.1] - 2026-12-13
 
 ### Changed
