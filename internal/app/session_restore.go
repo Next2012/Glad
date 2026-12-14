@@ -21,6 +21,7 @@ type sessionSnapshot struct {
 	BaseDir  string                 `json:"baseDir"`
 	SavedAt  int64                  `json:"savedAt"`
 	Sessions []sessionRestoreRecord `json:"sessions"`
+	Rooms    []roomRestoreRecord    `json:"rooms,omitempty"`
 }
 
 type sessionRestoreRecord struct {
@@ -148,6 +149,9 @@ func (server *Server) collectSessionSnapshot() sessionSnapshot {
 	}
 	state.mu.Unlock()
 	sort.SliceStable(snapshot.Sessions, func(i, j int) bool { return snapshot.Sessions[i].StartTime < snapshot.Sessions[j].StartTime })
+	if server.rooms != nil {
+		snapshot.Rooms = server.rooms.ActiveRestoreRecords()
+	}
 	return snapshot
 }
 
@@ -214,9 +218,18 @@ func (server *Server) startSessionRestore(ctx context.Context) {
 	state.status.Restoring = true
 	state.mu.Unlock()
 	subscription := server.sessions.Events().SubscribeFiltered("", 256, snapshotRelevantEvent)
+	var roomSubscription *sessioncore.Subscription
+	if server.rooms != nil {
+		roomSubscription = server.rooms.events.Subscribe("", 256)
+	}
 	go func() {
 		defer close(state.done)
 		defer func() { subscription.Close() }()
+		defer func() {
+			if roomSubscription != nil {
+				roomSubscription.Close()
+			}
+		}()
 		timer := time.NewTimer(time.Hour)
 		timer.Stop()
 		defer timer.Stop()
@@ -224,6 +237,12 @@ func (server *Server) startSessionRestore(ctx context.Context) {
 		restored := state.restoreDone
 		dirty := func() { timer.Reset(300 * time.Millisecond); tick = timer.C }
 		for {
+			var roomEvents <-chan sessioncore.Event
+			var roomDone <-chan struct{}
+			if roomSubscription != nil {
+				roomEvents = roomSubscription.Events()
+				roomDone = roomSubscription.Done()
+			}
 			select {
 			case <-state.stop:
 				return
@@ -232,6 +251,12 @@ func (server *Server) startSessionRestore(ctx context.Context) {
 			case <-subscription.Done():
 				subscription.Close()
 				subscription = server.sessions.Events().SubscribeFiltered("", 256, snapshotRelevantEvent)
+				dirty()
+			case <-roomEvents:
+				dirty()
+			case <-roomDone:
+				roomSubscription.Close()
+				roomSubscription = server.rooms.events.Subscribe("", 256)
 				dirty()
 			case <-restored:
 				restored = nil
@@ -249,6 +274,13 @@ func (server *Server) startSessionRestore(ctx context.Context) {
 		snapshot, err := server.readSessionSnapshot()
 		if err != nil {
 			log.Printf("[session-restore] read snapshot: %v", err)
+		}
+		if server.rooms != nil {
+			for _, roomRec := range snapshot.Rooms {
+				if err := server.rooms.RestoreActive(roomRec.ID, roomRec.HistoryID); err != nil {
+					log.Printf("[session-restore] warning: group %s (%s): %v", roomRec.ID, roomRec.HistoryID, err)
+				}
+			}
 		}
 		sort.SliceStable(snapshot.Sessions, func(i, j int) bool { return snapshot.Sessions[i].StartTime < snapshot.Sessions[j].StartTime })
 		state.mu.Lock()
@@ -289,6 +321,9 @@ func (server *Server) startSessionRestore(ctx context.Context) {
 		}
 		close(jobs)
 		workers.Wait()
+		if server.rooms != nil && len(snapshot.Rooms) > 0 {
+			server.rooms.PublishActiveRooms()
+		}
 		state.mu.Lock()
 		state.status.Restoring = false
 		state.mu.Unlock()

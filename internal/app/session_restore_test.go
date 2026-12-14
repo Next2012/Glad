@@ -307,3 +307,62 @@ func TestSessionRestoreNativeRecordsPreserveMetadata(t *testing.T) {
 		})
 	}
 }
+
+func TestSessionRestoreRestoresActiveGroupsAndMemberBindings(t *testing.T) {
+	historyFixtureCLI(t)
+	lifecycleHome(t)
+	project := t.TempDir()
+	snapshotDir := t.TempDir()
+
+	first, err := NewServer(project, 0, os.DirFS("../.."))
+	if err != nil {
+		t.Fatal(err)
+	}
+	first.EnableSessionRestore(true, snapshotDir)
+	t.Cleanup(func() { first.sessions.Close(context.Background()) })
+
+	sess, err := first.sessions.Create(context.Background(), CreateSessionRequest{
+		ID: "group-member-codex", ToolKey: "codex", WorkingDirectory: project,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	room, err := first.rooms.Create("Persistent group")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := first.rooms.AddSession(room.ID, sess.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := first.saveSessionSnapshot(true); err != nil {
+		t.Fatal(err)
+	}
+
+	second, err := NewServer(project, 0, os.DirFS("../.."))
+	if err != nil {
+		t.Fatal(err)
+	}
+	second.EnableSessionRestore(true, snapshotDir)
+	ctx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(func() {
+		cancel()
+		second.freezeSessionSnapshot()
+		second.rooms.Stop()
+		second.sessions.Close(context.Background())
+	})
+	second.rooms.Start(ctx)
+	second.startSessionRestore(ctx)
+	<-second.sessionRestore.restoreDone
+
+	activeRooms, err := second.rooms.List()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(activeRooms) != 1 || activeRooms[0]["id"] != room.ID || activeRooms[0]["historyId"] != room.ID || activeRooms[0]["name"] != "Persistent group" {
+		t.Fatalf("active group was not restored: %#v", activeRooms)
+	}
+	sessionIDs, _ := activeRooms[0]["sessionIds"].([]string)
+	if len(sessionIDs) != 1 || sessionIDs[0] != sess.ID {
+		t.Fatalf("restored group lost live member session binding: %#v", activeRooms[0])
+	}
+}

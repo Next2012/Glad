@@ -17,6 +17,20 @@
         .session-group-sessions { padding: 0 10px 1px; }
         .session-group-empty { margin: 20px 10px; text-align: center; color: var(--text-dim); font-size: 12px; }
         .session-group-signal { flex: 0 0 auto; padding: 1px 6px; border-radius: 8px; background: rgba(128,128,128,.15); font-size: 10px; line-height: 15px; white-space: nowrap; }
+        .session-meta-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
+        .session-meta-row > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .session-card-status { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 4px; padding: 1px 6px; border-radius: 999px; font-size: 10px; font-weight: 700; line-height: 14px; white-space: nowrap; background: color-mix(in srgb, currentColor 13%, transparent); border: 1px solid color-mix(in srgb, currentColor 28%, transparent); }
+        .session-card-status::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; flex: 0 0 auto; }
+        .session-card-status.running { color: #0a84ff; }
+        .session-card-status.running::before { animation: session-status-pulse 1.5s ease-in-out infinite; }
+        .session-card-status.attention { color: #d49a00; }
+        .session-card-status.error { color: var(--danger, #ff453a); }
+        .session-card[data-status="running"], .session-card[data-status="thinking"] { border-color: color-mix(in srgb, #0a84ff 36%, var(--line)); }
+        .session-card[data-status="waiting_approval"], .session-card[data-status="waiting_input"] { border-color: color-mix(in srgb, #d49a00 42%, var(--line)); }
+        html[data-theme="light"] .session-card-status.running { color: #0066d6; }
+        html[data-theme="light"] .session-card-status.attention { color: #a16207; }
+        @keyframes session-status-pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .4; transform: scale(.82); } }
+        @media (prefers-reduced-motion: reduce) { .session-card-status.running::before { animation: none; } }
         .session-groups-bar .session-group-signal.running { color: #007aff; }
         .session-groups-bar .session-group-signal.attention { color: #d38d00; }
         .session-groups-bar .session-group-signal.unread { color: #34c759; }
@@ -1529,13 +1543,15 @@ body.tile-focus-open #room-view .room-composer { padding-left:14px; padding-righ
 #room-view.room-selecting #room-message-list .room-entry * {
     user-select:none; -webkit-user-select:none;
 }
-#room-message-list .room-selection-circle::before { content:''; position:absolute; width:24px; height:24px; border:1.5px solid var(--text-dim); border-radius:50%; box-sizing:border-box; }
+#room-message-list .room-selection-circle::before { content:''; position:absolute; width:22px; height:22px; border:1.5px solid var(--text-dim); border-radius:50%; box-sizing:border-box; }
 #room-message-list .room-selection-circle svg { z-index:1; }
 #room-view.room-selecting #room-message-list .room-entry-column { width:calc(100% - 48px); margin-left:48px; }
 #room-view.room-selecting #room-message-list .room-entry.selected .room-selection-circle::before { border-color:var(--primary); background:var(--primary); }
 @media (any-hover:hover) and (any-pointer:fine) {
-    #room-message-list .room-selection-circle { display:grid; place-items:center; visibility:hidden; left:-4px; top:-2px; width:34px; height:34px; z-index:2; }
-    #room-view.room-selecting #room-message-list .room-selection-circle { left:0; top:0; width:44px; height:44px; }
+    #room-message-list .room-entry-column,
+    #room-view.room-selecting #room-message-list .room-entry-column { width:calc(100% - 44px); margin-left:44px; }
+    #room-message-list .room-selection-circle,
+    #room-view.room-selecting #room-message-list .room-selection-circle { display:grid; place-items:center; visibility:hidden; left:0; top:0; width:36px; height:36px; z-index:2; }
     #room-message-list .room-entry:hover .room-selection-circle,
     #room-message-list .room-entry:focus-within .room-selection-circle,
     #room-view.room-selecting #room-message-list .room-selection-circle { visibility:visible; }

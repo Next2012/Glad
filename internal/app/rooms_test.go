@@ -648,3 +648,58 @@ func TestRoomNotificationTargetsReportCurrentBatchProgress(t *testing.T) {
 		t.Fatalf("closed group still sends notifications: %#v", targets)
 	}
 }
+
+func TestSwitchHistoryCleansUpAbandonedEmptyPlaceholderRoom(t *testing.T) {
+	store, err := OpenRoomStoreAt(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	sessions := NewSessionManager(t.TempDir())
+	manager := NewRoomManager(store, sessions, NewAttachmentStore())
+
+	historical, err := manager.Create("Historical group")
+	if err != nil {
+		t.Fatal(err)
+	}
+	sess := newSession("sess-1", "Worker", "codex", ToolInfo{Key: "codex", DisplayName: "Codex"}, t.TempDir())
+	sess.Provider = &stubProvider{}
+	sessions.sessions[sess.ID] = sess
+	if _, err := manager.AddSession(historical.ID, sess.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := manager.Close(historical.ID); err != nil {
+		t.Fatal(err)
+	}
+
+	// Simulate creating a brand-new empty group and immediately resuming historical into it.
+	placeholder, err := manager.Create("New group")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := manager.SwitchHistory(placeholder.ID, historical.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.Get(placeholder.ID); !errors.Is(err, errRoomNotFound) {
+		t.Fatalf("expected abandoned empty placeholder %s to be deleted, got err=%v", placeholder.ID, err)
+	}
+	historyPage, err := manager.HistoryPage("updated_at", "", 0, 20)
+	if err != nil {
+		t.Fatal(err)
+	}
+	items := historyPage["items"].([]map[string]any)
+	if len(items) != 1 || items[0]["id"] != historical.ID {
+		t.Fatalf("expected only historical group in history page, got %#v", items)
+	}
+
+	// Switching away from a non-empty group must preserve its history.
+	other, err := manager.Create("Other group")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := manager.SwitchHistory(placeholder.ID, other.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.Get(historical.ID); err != nil {
+		t.Fatalf("non-empty historical group should be preserved, got err=%v", err)
+	}
+}

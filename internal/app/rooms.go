@@ -337,11 +337,17 @@ func (manager *RoomManager) list(activeOnly bool) ([]map[string]any, error) {
 		}
 		activeMembers := 0
 		liveSessionIDs := []string{}
+		sessionStatuses := map[string]string{}
 		for _, member := range room.Members {
 			if member.LeftAt == 0 {
 				activeMembers++
-				if activeOnly && manager.sessions.Get(member.RuntimeSessionID) != nil {
-					liveSessionIDs = append(liveSessionIDs, member.RuntimeSessionID)
+				if activeOnly {
+					if session := manager.sessions.Get(member.RuntimeSessionID); session != nil {
+						liveSessionIDs = append(liveSessionIDs, member.RuntimeSessionID)
+						session.mu.RLock()
+						sessionStatuses[member.RuntimeSessionID] = session.StatusValue
+						session.mu.RUnlock()
+					}
 				}
 			}
 		}
@@ -358,6 +364,7 @@ func (manager *RoomManager) list(activeOnly bool) ([]map[string]any, error) {
 			}
 			if activeOnly {
 				metadata["sessionIds"] = liveSessionIDs
+				metadata["sessionStatuses"] = sessionStatuses
 			}
 			for key, value := range metadata {
 				item[key] = value
@@ -430,6 +437,73 @@ func (manager *RoomManager) Busy(id string) bool {
 	return false
 }
 
+type roomRestoreRecord struct {
+	ID        string `json:"id"`
+	HistoryID string `json:"historyId"`
+}
+
+func (manager *RoomManager) ActiveRestoreRecords() []roomRestoreRecord {
+	manager.mu.Lock()
+	defer manager.mu.Unlock()
+	records := make([]roomRestoreRecord, 0, len(manager.activeIDs))
+	for runtimeID, historyID := range manager.activeIDs {
+		if runtimeID == "" || historyID == "" {
+			continue
+		}
+		records = append(records, roomRestoreRecord{ID: runtimeID, HistoryID: historyID})
+	}
+	sort.Slice(records, func(i, j int) bool { return records[i].ID < records[j].ID })
+	return records
+}
+
+// RestoreActive re-activates a previously open group after a daemon restart.
+func (manager *RoomManager) RestoreActive(runtimeID, historyID string) error {
+	if runtimeID == "" || historyID == "" {
+		return errRoomNotFound
+	}
+	manager.mu.Lock()
+	defer manager.mu.Unlock()
+	if _, err := manager.store.Get(historyID); err != nil {
+		return err
+	}
+	manager.activeIDs[runtimeID] = historyID
+	manager.runtimeLocked(runtimeID)
+	manager.publishLocked(runtimeID)
+	return nil
+}
+
+func (manager *RoomManager) PublishActiveRooms() {
+	manager.mu.Lock()
+	defer manager.mu.Unlock()
+	for runtimeID := range manager.activeIDs {
+		manager.publishLocked(runtimeID)
+	}
+}
+
+func (manager *RoomManager) cleanupAbandonedEmptyRoomLocked(runtimeID, previousID string) {
+	if previousID == "" || previousID != runtimeID {
+		return
+	}
+	for _, activeHistoryID := range manager.activeIDs {
+		if activeHistoryID == previousID {
+			return
+		}
+	}
+	room, err := manager.store.Get(previousID)
+	if err != nil {
+		return
+	}
+	if room.Name != "New group" || len(room.Members) != 0 || len(room.Entries) != 0 {
+		return
+	}
+	if room.MCPShare != nil && room.MCPShare.Enabled {
+		return
+	}
+	if err := manager.store.Delete(previousID); err == nil {
+		delete(manager.projections, previousID)
+	}
+}
+
 // SwitchHistory binds an existing runtime group to a saved conversation.
 // Runtime identities live only in memory, just like ordinary sessions.
 func (manager *RoomManager) SwitchHistory(runtimeID, historyID string) error {
@@ -437,13 +511,17 @@ func (manager *RoomManager) SwitchHistory(runtimeID, historyID string) error {
 	defer unlockRole()
 	manager.mu.Lock()
 	defer manager.mu.Unlock()
-	if manager.activeIDs[runtimeID] == "" {
+	previousID := manager.activeIDs[runtimeID]
+	if previousID == "" {
 		return errRoomNotFound
 	}
 	if _, err := manager.store.Get(historyID); err != nil {
 		return err
 	}
 	manager.activeIDs[runtimeID] = historyID
+	if previousID != historyID {
+		manager.cleanupAbandonedEmptyRoomLocked(runtimeID, previousID)
+	}
 	manager.publishLocked(runtimeID)
 	return nil
 }

@@ -122,10 +122,10 @@ func (server *Server) Run(ctx context.Context) error {
 	server.sessions.mcpExecutable, _ = os.Executable()
 	server.sessions.mcpURL = fmt.Sprintf("http://127.0.0.1:%d", listener.Addr().(*net.TCPAddr).Port)
 	go server.watchAuthChanges(runCtx)
+	server.rooms.Start(runCtx)
 	server.startSessionRestore(runCtx)
 	server.usage.Start(runCtx)
 	server.notifications.Start(runCtx)
-	server.rooms.Start(runCtx)
 	server.sharing.Start(runCtx)
 	shutdownDone := make(chan struct{})
 	go func() {
