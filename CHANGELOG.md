@@ -10,6 +10,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.19.3] - 2026-12-15
+
+### Changed
+
+- Allow clicking document preview links in local Glad sessions to open regular files outside the session working directory (relative, absolute, `file://`, and symlinks), while preserving the strict session working directory boundary for remote AgentWorkbench-proxied requests.
+
+### Fixed
+
+- Render attribute-free `<br>` / `<br/>` / `<br />` tags as line breaks inside Markdown table cells (and across all Markdown views) while keeping `html: false` XSS protection, inline code spans, and HTML tags with attributes inert.
+
 ## [2.19.2] - 2026-12-14
 
 ### Added
