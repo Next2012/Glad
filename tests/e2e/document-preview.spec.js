@@ -65,15 +65,17 @@ const test = base.extend({
         fs.writeFileSync(filename, file.data);
         file.name = path.basename(filename);
       }
-      fs.writeFileSync(path.join(root, 'outside.txt'), 'Outside the session workspace.');
+      const outsidePath = path.join(root, 'outside.txt');
+      fs.writeFileSync(outsidePath, 'Outside the session workspace.');
       const created = await page.request.post('/api/sessions', { data: { toolKey: 'antigravity', name: 'Document preview fixtures', workingDirectory: directory } });
       expect(created.ok()).toBe(true);
       ({ id } = await created.json());
       const url = (relative, hash = '') => `/api/sessions/${id}/workspace-resource?path=${encodeURIComponent(relative)}${hash}`;
+      const outsideURL = `file://${outsidePath.split(path.sep).map(encodeURIComponent).join('/')}`;
       const markdown = [
         '[Text](<./docs/notes 中文.txt>)', '[Code](<./docs/code sample.js#L2-L3>)',
         '[Markdown](./docs/guide.md)', '[Image](<./docs/images/pixel image.png>)', '[PDF](./docs/report.pdf)',
-        `[Long title](<./${files.long.relative}>)`, '[Missing](./docs/missing.txt)', '[Directory](./docs/nested)', '[Outside](../outside.txt)'
+        `[Long title](<./${files.long.relative}>)`, '[Missing](./docs/missing.txt)', '[Directory](./docs/nested)', '[Outside](../outside.txt)', `[Outside absolute](${outsideURL})`
       ].join('\n\n');
       await page.goto('/', { waitUntil: 'networkidle' });
       await page.evaluate(({ id, markdown }) => {
@@ -231,8 +233,8 @@ test('Markdown previews resolve nested document links, images and heading anchor
   await expect(markdown.locator('h2').filter({ hasText: 'Local heading' })).toBeInViewport();
 });
 
-test('missing files, directories and paths outside the workspace show an error inside the preview', async ({ page, documents }) => {
-  for (const label of ['Missing', 'Directory', 'Outside']) {
+test('missing files and directories show an error while paths outside the workspace preview cleanly', async ({ page, documents }) => {
+  for (const label of ['Missing', 'Directory']) {
     const dialog = await openLink(page, label);
     const error = dialog.getByRole('alert');
     await expect(error).toBeVisible();
@@ -242,8 +244,14 @@ test('missing files, directories and paths outside the workspace show an error i
       elements.every(element => { const box = element.getBoundingClientRect(); return box.width === 0 || box.height === 0; }))).toBe(true);
     await closePreview(page);
   }
+  for (const label of ['Outside', 'Outside absolute']) {
+    const dialog = await openLink(page, label);
+    await expect(dialog.locator('.document-preview-title')).toContainText('outside.txt');
+    await expect(dialog.locator('.document-preview-code')).toContainText('Outside the session workspace.');
+    await closePreview(page);
+  }
   const outside = await page.request.get(documents.url('../outside.txt'));
-  expect(outside.status()).toBe(404);
+  expect(outside.status()).toBe(200);
 });
 
 test('closing a delayed preview and opening another document prevents the old response from replacing it', async ({ page, documents }) => {

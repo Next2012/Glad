@@ -19,9 +19,17 @@ const maxMarkdownResourceBytes int64 = 256 << 20
 var markdownFileReferenceSuffix = regexp.MustCompile(`(?::[1-9][0-9]*(?::[1-9][0-9]*)?|#L[1-9][0-9]*(?:C[1-9][0-9]*|-L?[1-9][0-9]*)?)$`)
 var errMarkdownResourceDenied = errors.New("File is outside the session working directory")
 
-// File URLs and source references occur in persisted CLI answers. Normalize the
-// link spelling, then retain the same cwd/symlink boundary as workspace edits.
-func markdownResourcePath(root, filename string) (string, error) {
+type workbenchProxiedContextKey struct{}
+
+func isWorkbenchProxied(request *http.Request) bool {
+	if request == nil {
+		return false
+	}
+	proxied, _ := request.Context().Value(workbenchProxiedContextKey{}).(bool)
+	return proxied
+}
+
+func normalizeMarkdownFilename(root, filename string) (string, error) {
 	if strings.HasPrefix(strings.ToLower(filename), "file:") {
 		parsed, err := url.Parse(filename)
 		if err != nil || !strings.EqualFold(parsed.Scheme, "file") || parsed.User != nil || parsed.Port() != "" || (parsed.Host != "" && !strings.EqualFold(parsed.Host, "localhost")) {
@@ -39,6 +47,16 @@ func markdownResourcePath(root, filename string) (string, error) {
 	}
 	if _, err := os.Lstat(check); errors.Is(err, os.ErrNotExist) {
 		filename = markdownFileReferenceSuffix.ReplaceAllString(filename, "")
+	}
+	return filename, nil
+}
+
+// File URLs and source references occur in persisted CLI answers. Normalize the
+// link spelling, then retain the same cwd/symlink boundary as workspace edits.
+func markdownResourcePath(root, filename string) (string, error) {
+	filename, err := normalizeMarkdownFilename(root, filename)
+	if err != nil {
+		return "", err
 	}
 	if filepath.IsAbs(filename) {
 		absoluteRoot, err := filepath.Abs(root)
@@ -70,6 +88,27 @@ func markdownResourcePath(root, filename string) (string, error) {
 	return resolved, err
 }
 
+// markdownPreviewPath resolves local preview paths without restricting direct
+// Glad users to the session's working directory (e.g. artifacts, sibling repos,
+// or temp files referenced by AI assistants).
+func markdownPreviewPath(root, filename string) (string, error) {
+	filename, err := normalizeMarkdownFilename(root, filename)
+	if err != nil {
+		return "", err
+	}
+	candidate := filename
+	if !filepath.IsAbs(candidate) {
+		candidate = filepath.Join(root, candidate)
+	}
+	candidate = filepath.Clean(candidate)
+	if resolved, err := filepath.EvalSymlinks(candidate); err == nil {
+		return resolved, nil
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return "", err
+	}
+	return "", os.ErrNotExist
+}
+
 func markdownResourceError(writer http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, os.ErrNotExist):
@@ -94,7 +133,15 @@ func (server *Server) markdownWorkspaceResource(writer http.ResponseWriter, requ
 		http.Error(writer, "Missing file path", http.StatusBadRequest)
 		return
 	}
-	resolved, err := markdownResourcePath(session.WorkingDirectory, filename)
+	var (
+		resolved string
+		err      error
+	)
+	if isWorkbenchProxied(request) {
+		resolved, err = markdownResourcePath(session.WorkingDirectory, filename)
+	} else {
+		resolved, err = markdownPreviewPath(session.WorkingDirectory, filename)
+	}
 	if err != nil {
 		markdownResourceError(writer, err)
 		return

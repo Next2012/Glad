@@ -1,6 +1,7 @@
 package app
 
 import (
+	"context"
 	"mime"
 	"net/http"
 	"net/http/httptest"
@@ -47,11 +48,27 @@ func TestMarkdownWorkspaceResources(t *testing.T) {
 	if err := os.WriteFile(outside, []byte("outside"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	targets := []string{outside, "missing.txt"}
+	outsideTargets := []string{outside}
 	if err := os.Symlink(outside, filepath.Join(root, "linked.txt")); err == nil {
-		targets = append(targets, "linked.txt")
+		outsideTargets = append(outsideTargets, "linked.txt")
 	}
-	for _, filename := range targets {
+	// Direct Glad previews allow files outside the session working directory.
+	for _, filename := range outsideTargets {
+		recorder := httptest.NewRecorder()
+		mux.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/api/sessions/markdown/workspace-resource?path="+url.QueryEscape(filename), nil))
+		if recorder.Code != http.StatusOK || recorder.Body.String() != "outside" {
+			t.Fatalf("direct outside preview %s returned status=%d body=%q", filename, recorder.Code, recorder.Body.String())
+		}
+		// Remote AgentWorkbench proxied requests still enforce the cwd boundary.
+		proxiedRecorder := httptest.NewRecorder()
+		proxiedReq := httptest.NewRequest(http.MethodGet, "/api/sessions/markdown/workspace-resource?path="+url.QueryEscape(filename), nil)
+		proxiedReq = proxiedReq.WithContext(context.WithValue(proxiedReq.Context(), workbenchProxiedContextKey{}, true))
+		mux.ServeHTTP(proxiedRecorder, proxiedReq)
+		if proxiedRecorder.Code != http.StatusNotFound {
+			t.Fatalf("workbench proxied outside resource %s returned %d", filename, proxiedRecorder.Code)
+		}
+	}
+	for _, filename := range []string{"missing.txt", "file://remote-host/etc/passwd"} {
 		recorder := httptest.NewRecorder()
 		mux.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/api/sessions/markdown/workspace-resource?path="+url.QueryEscape(filename), nil))
 		if recorder.Code != http.StatusNotFound {

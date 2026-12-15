@@ -551,7 +551,8 @@ func (bridge *workbenchBridge) serveRequest(writer *httptest.ResponseRecorder, m
 		(path == "/api/debug/client-log" && message.Method == http.MethodPost)) {
 		return errors.New("此接口未授权给工作台")
 	}
-	request, err := http.NewRequestWithContext(bridge.ctx, message.Method, message.Path, bytes.NewReader(body))
+	requestCtx := context.WithValue(bridge.ctx, workbenchProxiedContextKey{}, true)
+	request, err := http.NewRequestWithContext(requestCtx, message.Method, message.Path, bytes.NewReader(body))
 	if err != nil {
 		return errors.New("请求格式无效")
 	}

@@ -555,3 +555,30 @@ test('malformed multiline link references render without quadratic parser stalls
   expect(result.keptText).toBe(true);
   expect(result.elapsed).toBeLessThan(2000);
 });
+
+test('renders attribute-free <br> tags inside tables while keeping code and unsafe HTML inert', async ({ page }) => {
+  await page.goto('/', { waitUntil: 'networkidle' });
+  const result = await page.evaluate(() => {
+    const host = document.createElement('div');
+    host.innerHTML = renderMarkdown([
+      '| Column | Notes |',
+      '| --- | --- |',
+      '| Row 1 | Line A<br>Line B<br/>Line C<BR />Line D |',
+      '| Code | Keep `<br>` literal and <br onclick="window.badBr=1"> inert |'
+    ].join('\n'));
+    const cells = [...host.querySelectorAll('tbody td')];
+    return {
+      row1Brs: cells[1]?.querySelectorAll('br').length || 0,
+      row1Text: cells[1]?.innerText || '',
+      codeText: cells[3]?.querySelector('code')?.textContent || '',
+      codeBrs: cells[3]?.querySelectorAll('br').length || 0,
+      codeCellText: cells[3]?.textContent || '',
+      badBr: window.badBr
+    };
+  });
+  expect(result.row1Brs).toBe(3);
+  expect(result.codeText).toBe('<br>');
+  expect(result.codeBrs).toBe(0);
+  expect(result.codeCellText).toContain('<br onclick="window.badBr=1">');
+  expect(result.badBr).toBeUndefined();
+});
