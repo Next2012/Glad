@@ -241,3 +241,61 @@ test('desktop hover provides selection without moving text; mouse drag remains t
   await page.keyboard.press('Escape');
   await expect((await conversationView(page)).locator('#room-view')).not.toHaveClass(/room-selecting/);
 });
+
+test('long inline code inside group messages wraps within the bubble without horizontal scroll', async ({ page }) => {
+  const digest = 'swr.cn-east-3.myhuaweicloud.com/botlink/aistudio@sha256:8826675f2ba1a71753777b8f9f171e63e4140a3b0dd06dc8075e56f0a78';
+  const stream = await openScrollingRoom(page);
+  await stream.update(room => {
+    room.entries.push(
+      {
+        id: 'entry-long-user',
+        sequence: 49,
+        type: 'user',
+        status: 'completed',
+        createdAt: 1700000049000,
+        text: `Image digest: \`${digest}\`\n\n\`\`\`sh\necho ${digest}\n\`\`\``
+      },
+      {
+        id: 'entry-long-session',
+        sequence: 50,
+        type: 'session',
+        memberId: 'reviewer',
+        status: 'completed',
+        createdAt: 1700000050000,
+        text: `Verified \`${digest}\` successfully.`
+      }
+    );
+  });
+
+  const view = await conversationView(page);
+  for (const id of ['entry-long-user', 'entry-long-session']) {
+    const entry = view.locator(`[data-room-entry-id="${id}"]`);
+    await expect(entry).toBeVisible();
+    const metrics = await entry.evaluate(el => {
+      const list = document.getElementById('room-message-list');
+      const listRect = list.getBoundingClientRect();
+      const bubble = el.querySelector('.room-entry-bubble');
+      const bubbleRect = bubble.getBoundingClientRect();
+      const inlineCodes = [...el.querySelectorAll('.claude-md :not(pre) > code')];
+      const maxInlineRight = Math.max(...inlineCodes.map(node => node.getBoundingClientRect().right));
+      const preCode = el.querySelector('.claude-md pre code');
+      return {
+        listScrollWidth: list.scrollWidth,
+        listClientWidth: list.clientWidth,
+        listLeft: listRect.left,
+        listRight: listRect.right,
+        bubbleLeft: bubbleRect.left,
+        bubbleRight: bubbleRect.right,
+        maxInlineRight,
+        preWhiteSpace: preCode ? getComputedStyle(preCode).whiteSpace : null
+      };
+    });
+    expect(metrics.listScrollWidth).toBeLessThanOrEqual(metrics.listClientWidth + 1);
+    expect(metrics.bubbleLeft).toBeGreaterThanOrEqual(metrics.listLeft - 1);
+    expect(metrics.bubbleRight).toBeLessThanOrEqual(metrics.listRight + 1);
+    expect(metrics.maxInlineRight).toBeLessThanOrEqual(metrics.bubbleRight + 1);
+    if (id === 'entry-long-user') {
+      expect(metrics.preWhiteSpace).toBe('pre');
+    }
+  }
+});

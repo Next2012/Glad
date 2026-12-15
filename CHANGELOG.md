@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Render attribute-free `<br>` / `<br/>` / `<br />` tags as line breaks inside Markdown table cells (and across all Markdown views) while keeping `html: false` XSS protection, inline code spans, and HTML tags with attributes inert.
+- Prevent long inline `<code>` strings in mobile group chat and conversation messages from overflowing message bubbles or causing horizontal scrolling of the message list, while keeping fenced code blocks horizontally scrollable within their own boxes.
 
 ## [2.19.2] - 2026-12-14
 
