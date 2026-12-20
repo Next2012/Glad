@@ -2,8 +2,10 @@ package app
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"sort"
 	"strconv"
 	"strings"
@@ -282,18 +284,22 @@ func (p *AntigravityProvider) serverRequestLocked(rpcID any, method string, para
 		id := newUUID()
 		questions := []map[string]any{}
 		properties := mapValue(schema["properties"])
-		keys := make([]string, 0, len(properties))
-		for key := range properties {
-			keys = append(keys, key)
-		}
-		sort.Strings(keys)
-		for _, key := range keys {
+		required := antigravityRequiredFields(schema)
+		for _, key := range antigravityQuestionKeys(properties) {
 			property := mapValue(properties[key])
-			choices := []map[string]any{}
-			for _, choice := range sliceValue(property["enum"]) {
-				choices = append(choices, map[string]any{"label": fmt.Sprint(choice), "value": choice})
+			choices, multiSelect := antigravityPropertyOptions(property)
+			question := map[string]any{
+				"id": key, "question": firstNonEmpty(stringValue(property["title"]), stringValue(property["description"]), key),
+				"title": stringValue(property["title"]), "description": stringValue(property["description"]),
+				"options": choices, "type": property["type"], "multiSelect": multiSelect,
+				"required": required[key], "default": property["default"],
 			}
-			questions = append(questions, map[string]any{"id": key, "question": firstNonEmpty(stringValue(property["title"]), stringValue(property["description"]), key), "options": choices, "type": property["type"], "default": property["default"]})
+			for _, constraint := range []string{"minimum", "maximum", "minItems", "maxItems"} {
+				if value, exists := property[constraint]; exists {
+					question[constraint] = value
+				}
+			}
+			questions = append(questions, question)
 		}
 		p.questions[id] = antigravityInteraction{rpcID, generation, params}
 		p.appendLocked(map[string]any{"id": id, "kind": "question", "questions": questions, "requestedSchema": schema, "text": stringValue(params["message"]), "questionStatus": "pending", "blocking": true})
@@ -415,20 +421,141 @@ func (p *AntigravityProvider) RespondUserInput(ctx context.Context, id string, p
 	p.scheduleSettleLocked()
 	return nil
 }
-func antigravityFormAnswers(schema, answers map[string]any) (map[string]any, error) {
-	content := map[string]any{}
-	properties := mapValue(schema["properties"])
+func antigravityRequiredFields(schema map[string]any) map[string]bool {
 	required := map[string]bool{}
 	for _, value := range sliceValue(schema["required"]) {
 		required[stringValue(value)] = true
 	}
+	return required
+}
+
+// Elicitation choices use either enum/enumNames or singleton schema branches.
+// Keep the original values so labels never become the submitted answer.
+func antigravityPropertyOptions(property map[string]any) (options []map[string]any, multiSelect bool) {
+	multiSelect = stringValue(property["type"]) == "array"
+	if multiSelect {
+		property = mapValue(property["items"])
+	}
+	options = []map[string]any{}
+	for _, union := range []string{"oneOf", "anyOf"} {
+		for _, raw := range sliceValue(property[union]) {
+			branch := mapValue(raw)
+			value, exists := branch["const"]
+			if !exists {
+				values := sliceValue(branch["enum"])
+				if len(values) != 1 {
+					continue
+				}
+				value = values[0]
+			}
+			option := map[string]any{"value": value, "label": firstNonEmpty(stringValue(branch["title"]), fmt.Sprint(value))}
+			if description := stringValue(branch["description"]); description != "" {
+				option["description"] = description
+			}
+			options = append(options, option)
+		}
+		if len(options) > 0 {
+			return options, multiSelect
+		}
+	}
+	names := sliceValue(property["enumNames"])
+	for index, value := range sliceValue(property["enum"]) {
+		label := ""
+		if index < len(names) {
+			label = stringValue(names[index])
+		}
+		options = append(options, map[string]any{"value": value, "label": firstNonEmpty(label, fmt.Sprint(value))})
+	}
+	return options, multiSelect
+}
+
+func antigravityQuestionKeys(properties map[string]any) []string {
+	keys := make([]string, 0, len(properties))
+	for key := range properties {
+		keys = append(keys, key)
+	}
+	base := func(key string) string {
+		if strings.HasSuffix(key, "_other") {
+			if parent := strings.TrimSuffix(key, "_other"); properties[parent] != nil {
+				return parent
+			}
+		}
+		return key
+	}
+	sort.Slice(keys, func(i, j int) bool {
+		a, b := base(keys[i]), base(keys[j])
+		if a == b {
+			return keys[i] < keys[j]
+		}
+		return antigravityNaturalLess(a, b)
+	})
+	return keys
+}
+
+func antigravityNaturalLess(a, b string) bool {
+	isDigit := func(c byte) bool { return c >= '0' && c <= '9' }
+	for i, j := 0, 0; i < len(a) || j < len(b); {
+		if i == len(a) || j == len(b) {
+			return i == len(a) && j < len(b)
+		}
+		if isDigit(a[i]) && isDigit(b[j]) {
+			startA, startB := i, j
+			for i < len(a) && isDigit(a[i]) {
+				i++
+			}
+			for j < len(b) && isDigit(b[j]) {
+				j++
+			}
+			x, y := strings.TrimLeft(a[startA:i], "0"), strings.TrimLeft(b[startB:j], "0")
+			if len(x) != len(y) {
+				return len(x) < len(y)
+			}
+			if x != y {
+				return x < y
+			}
+			if i-startA != j-startB {
+				return i-startA < j-startB
+			}
+			continue
+		}
+		if a[i] != b[j] {
+			return a[i] < b[j]
+		}
+		i++
+		j++
+	}
+	return false
+}
+
+func antigravityChoiceAllowed(value any, options []map[string]any) bool {
+	if len(options) == 0 {
+		return true
+	}
+	encoded, err := json.Marshal(value)
+	if err != nil {
+		return false
+	}
+	for _, option := range options {
+		choice, err := json.Marshal(option["value"])
+		if err == nil && string(choice) == string(encoded) {
+			return true
+		}
+	}
+	return false
+}
+
+func antigravityFormAnswers(schema, answers map[string]any) (map[string]any, error) {
+	content := map[string]any{}
+	properties := mapValue(schema["properties"])
+	required := antigravityRequiredFields(schema)
 	for key := range answers {
 		if _, ok := properties[key]; !ok {
 			return nil, fmt.Errorf("unknown question field %s", key)
 		}
 	}
-	for key, raw := range properties {
-		property := mapValue(raw)
+	for _, key := range antigravityQuestionKeys(properties) {
+		property := mapValue(properties[key])
+		kind := stringValue(property["type"])
 		value, exists := answers[key]
 		if !exists {
 			if fallback, ok := property["default"]; ok {
@@ -444,58 +571,112 @@ func antigravityFormAnswers(schema, answers map[string]any) (map[string]any, err
 		}
 		if wrapped := mapValue(value); wrapped["answers"] != nil {
 			values := sliceValue(wrapped["answers"])
-			if len(values) > 0 {
+			if kind == "array" {
+				value = values
+			} else if len(values) > 0 {
 				value = values[0]
+			} else {
+				value = ""
 			}
 		}
-		kind := stringValue(property["type"])
-		switch kind {
-		case "boolean":
-			if text, ok := value.(string); ok {
-				parsed, err := strconv.ParseBool(text)
-				if err != nil {
-					return nil, fmt.Errorf("%s must be a boolean", key)
-				}
-				value = parsed
+		options, _ := antigravityPropertyOptions(property)
+		if text, ok := value.(string); ok && text == "" {
+			if !required[key] {
+				continue
 			}
-			if _, ok := value.(bool); !ok {
-				return nil, fmt.Errorf("%s must be a boolean", key)
+			if kind == "array" || ((kind == "string" || kind == "") && len(options) > 0) {
+				return nil, fmt.Errorf("answer required for %s", key)
 			}
-		case "number", "integer":
-			text := fmt.Sprint(value)
-			parsed, err := strconv.ParseFloat(text, 64)
-			if err != nil || (kind == "integer" && parsed != float64(int64(parsed))) {
-				return nil, fmt.Errorf("%s must be %s", key, kind)
-			}
-			if minimum, ok := property["minimum"]; ok && parsed < antigravityNumber(minimum) {
-				return nil, fmt.Errorf("%s is below its minimum", key)
-			}
-			if maximum, ok := property["maximum"]; ok && parsed > antigravityNumber(maximum) {
-				return nil, fmt.Errorf("%s exceeds its maximum", key)
-			}
-			value = parsed
-		case "string", "":
-			if _, ok := value.(string); !ok {
-				return nil, fmt.Errorf("%s must be text", key)
-			}
-		default:
-			return nil, fmt.Errorf("unsupported question field type: %s", kind)
 		}
-		choices := sliceValue(property["enum"])
-		if len(choices) > 0 {
-			valid := false
-			for _, choice := range choices {
-				if fmt.Sprint(choice) == fmt.Sprint(value) {
-					valid = true
-				}
+		if kind == "array" {
+			var values []any
+			switch typed := value.(type) {
+			case []any:
+				values = typed
+			case []string:
+				values = sliceValue(typed)
+			case string:
+				values = []any{typed}
+			default:
+				return nil, fmt.Errorf("%s must be an array", key)
 			}
-			if !valid {
+			if len(values) == 0 {
+				if required[key] {
+					return nil, fmt.Errorf("answer required for %s", key)
+				}
+				continue
+			}
+			if minimum, ok := property["minItems"]; ok && float64(len(values)) < antigravityNumber(minimum) {
+				return nil, fmt.Errorf("%s has fewer than minItems", key)
+			}
+			if maximum, ok := property["maxItems"]; ok && float64(len(values)) > antigravityNumber(maximum) {
+				return nil, fmt.Errorf("%s has more than maxItems", key)
+			}
+			items := mapValue(property["items"])
+			selected := make([]any, 0, len(values))
+			for _, item := range values {
+				if stringValue(items["type"]) != "" {
+					var err error
+					item, err = antigravityFormScalar(key, items, item)
+					if err != nil {
+						return nil, err
+					}
+				}
+				if !antigravityChoiceAllowed(item, options) {
+					return nil, fmt.Errorf("invalid choice for %s", key)
+				}
+				selected = append(selected, item)
+			}
+			value = selected
+		} else {
+			var err error
+			value, err = antigravityFormScalar(key, property, value)
+			if err != nil {
+				return nil, err
+			}
+			if !antigravityChoiceAllowed(value, options) {
 				return nil, fmt.Errorf("invalid choice for %s", key)
 			}
 		}
 		content[key] = value
 	}
 	return content, nil
+}
+
+func antigravityFormScalar(key string, property map[string]any, value any) (any, error) {
+	kind := stringValue(property["type"])
+	switch kind {
+	case "boolean":
+		if text, ok := value.(string); ok {
+			parsed, err := strconv.ParseBool(text)
+			if err != nil {
+				return nil, fmt.Errorf("%s must be a boolean", key)
+			}
+			value = parsed
+		}
+		if _, ok := value.(bool); !ok {
+			return nil, fmt.Errorf("%s must be a boolean", key)
+		}
+	case "number", "integer":
+		parsed, err := strconv.ParseFloat(fmt.Sprint(value), 64)
+		if err != nil || math.IsNaN(parsed) || math.IsInf(parsed, 0) || (kind == "integer" && parsed != math.Trunc(parsed)) {
+			return nil, fmt.Errorf("%s must be %s", key, kind)
+		}
+		if minimum, ok := property["minimum"]; ok && parsed < antigravityNumber(minimum) {
+			return nil, fmt.Errorf("%s is below its minimum", key)
+		}
+		if maximum, ok := property["maximum"]; ok && parsed > antigravityNumber(maximum) {
+			return nil, fmt.Errorf("%s exceeds its maximum", key)
+		}
+		value = parsed
+	case "string", "":
+		if _, ok := value.(string); !ok {
+			return nil, fmt.Errorf("%s must be text", key)
+		}
+	default:
+		return nil, fmt.Errorf("unsupported question field type: %s", kind)
+	}
+	return value, nil
 }
 func antigravityNumber(value any) float64 {
 	number, _ := strconv.ParseFloat(fmt.Sprint(value), 64)

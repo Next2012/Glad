@@ -93,21 +93,102 @@ test('Antigravity questions accept answers and support cancellation', async ({ p
     await expect((await conversationView(page)).locator('#send-btn')).toBeDisabled();
     await expect(question.getByRole('spinbutton')).toHaveValue('1');
     await question.getByRole('spinbutton').fill('3');
-    await question.locator('select[name="destination"]').selectOption('Remote');
-    const fields = question.locator('textarea');
-    for (let i = 0; i < await fields.count(); i++) await fields.nth(i).fill('Keep the change small');
+    const remoteOption = question.locator('[data-agy-question-field="destination"][data-agy-question-option="Remote"]');
+    await expect(remoteOption).toBeVisible();
+    await remoteOption.click();
+    await expect(remoteOption).toHaveAttribute('aria-pressed', 'true');
+    await expect(question.locator('[data-agy-question-field="enabled"][data-agy-question-option="true"]')).toHaveAttribute('aria-pressed', 'true');
     const accepted = page.waitForResponse(response => response.url().endsWith(`/api/sessions/${id}/antigravity-user-input`));
     await question.getByRole('button', { name: 'Submit answer' }).click();
     expect((await accepted).ok()).toBe(true);
     await (await conversationView(page)).waitForFunction(() => antigravityState.status === 'idle');
     await expect.poll(async () => (await conversationView(page)).evaluate(() => antigravityMessages.find(item => item.kind === 'question')?.answers)).toEqual({ count: 3, destination: 'Remote', enabled: true });
-    await expect(question.getByRole('spinbutton')).toHaveValue('3');
+    await expect(question).toHaveAttribute('data-agy-question-status', 'answered');
+    await expect(question).toContainText('Answered');
+    await expect(question).toContainText('Remote');
+    await expect(question).toContainText('3');
+    await expect(question.locator('input, textarea, select')).toHaveCount(0);
     await send(page, 'agy-question');
     const cancelled = page.waitForResponse(response => response.url().endsWith(`/api/sessions/${id}/antigravity-user-input`));
     await (await conversationView(page)).locator('#antigravity-chat-container [data-agy-question]').last().getByRole('button', { name: 'Cancel question' }).click();
     expect((await cancelled).ok()).toBe(true);
     await (await conversationView(page)).waitForFunction(() => antigravityState.status === 'idle');
     await expect.poll(async () => (await conversationView(page)).evaluate(() => antigravityMessages.filter(item => item.kind === 'question').map(item => item.questionStatus))).toEqual(['answered', 'cancelled']);
+    await expect((await conversationView(page)).locator('#antigravity-chat-container [data-agy-question]').last()).toContainText('Cancelled');
+  } finally { await page.request.delete(`/api/sessions/${id}`); }
+});
+
+test('Antigravity rich schema questions render clickable options, pair Other inputs, preserve drafts and submit typed answers', async ({ page }) => {
+  const id = await createSession(page);
+  try {
+    await send(page, 'agy-question-rich');
+    const view = await conversationView(page);
+    const question = view.locator('#antigravity-chat-container [data-agy-question]').last();
+    await expect(question).toBeVisible();
+    await expect(question).toHaveAttribute('data-agy-question-status', 'pending');
+    await expect(question).toContainText('Waiting for your answer');
+    await expect(question).toContainText('2 questions');
+
+    // Paired Other fields collapse into 2 question groups with 0 textareas and 2 compact single-line inputs.
+    await expect(question.locator('.agy-question-group')).toHaveCount(2);
+    await expect(question.locator('textarea')).toHaveCount(0);
+    await expect(question.locator('select')).toHaveCount(0);
+    await expect(question.locator('.agy-question-other-input')).toHaveCount(2);
+
+    // Single-select oneOf options render labels, Recommended badge, and descriptions.
+    const piOption = question.locator('[data-agy-question-field="q1"][data-agy-question-option="pi05"]');
+    const wallOption = question.locator('[data-agy-question-field="q1"][data-agy-question-option="wall_oss"]');
+    await expect(piOption).toContainText('Pi0.5');
+    await expect(piOption).toContainText('Recommended');
+    await expect(piOption).toContainText('Latest stable checkpoint');
+    await expect(wallOption).toContainText('Wall-OSS c3.0');
+    await expect(wallOption).toContainText('Experimental build');
+
+    // Single-select + paired Other clear each other cleanly.
+    const q1Other = question.locator('input[name="q1_other"]');
+    await piOption.click();
+    await expect(piOption).toHaveAttribute('aria-pressed', 'true');
+    await q1Other.fill('Custom checkpoint');
+    await expect(piOption).toHaveAttribute('aria-pressed', 'false');
+    await wallOption.click();
+    await expect(wallOption).toHaveAttribute('aria-pressed', 'true');
+    await expect(q1Other).toHaveValue('');
+
+    // Multi-select array options toggle independently and coexist with paired Other.
+    const clearOption = question.locator('[data-agy-question-field="q2"][data-agy-question-option="workspace_clear"]');
+    const homeOption = question.locator('[data-agy-question-field="q2"][data-agy-question-option="home_zero"]');
+    const q2Other = question.locator('input[name="q2_other"]');
+    await clearOption.click();
+    await homeOption.click();
+    await q2Other.fill('Check E-stop first');
+    await expect(clearOption).toHaveAttribute('aria-pressed', 'true');
+    await expect(homeOption).toHaveAttribute('aria-pressed', 'true');
+    await expect(q2Other).toHaveValue('Check E-stop first');
+
+    // Draft selections survive streaming updates / re-renders.
+    await view.evaluate(() => applyAntigravityEvent({ type: 'state', state: { status: 'waiting_input' } }));
+    await expect(wallOption).toHaveAttribute('aria-pressed', 'true');
+    await expect(clearOption).toHaveAttribute('aria-pressed', 'true');
+    await expect(homeOption).toHaveAttribute('aria-pressed', 'true');
+    await expect(q2Other).toHaveValue('Check E-stop first');
+
+    const submitted = page.waitForResponse(response => response.url().endsWith(`/api/sessions/${id}/antigravity-user-input`));
+    await question.getByRole('button', { name: 'Submit answer' }).click();
+    const response = await submitted;
+    expect(response.ok()).toBe(true);
+    expect(JSON.parse(response.request().postData() || '{}').answers).toEqual({
+      q1: 'wall_oss',
+      q2: ['workspace_clear', 'home_zero'],
+      q2_other: 'Check E-stop first'
+    });
+    await view.waitForFunction(() => antigravityState.status === 'idle');
+    await expect(question).toHaveAttribute('data-agy-question-status', 'answered');
+    await expect(question).toContainText('Answered');
+    await expect(question).toContainText('Wall-OSS c3.0');
+    await expect(question).toContainText('Workspace clear');
+    await expect(question).toContainText('Home before start');
+    await expect(question).toContainText('Check E-stop first');
+    await expect(question.locator('input, textarea')).toHaveCount(0);
   } finally { await page.request.delete(`/api/sessions/${id}`); }
 });
 

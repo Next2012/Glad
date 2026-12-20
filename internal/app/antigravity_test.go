@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -231,6 +232,252 @@ func TestAntigravityFormQuestionsValidateAndPreserveTypes(t *testing.T) {
 				t.Fatalf("wrong form answer: %#v", m)
 			}
 		}
+	}
+}
+
+func TestAntigravityPropertyOptions(t *testing.T) {
+	for _, test := range []struct {
+		name, property, options string
+		multiSelect             bool
+	}{
+		{"oneOf titles and descriptions", `{"oneOf":[{"const":"pi05","title":"Pi0.5 (Recommended)","description":"Latest stable checkpoint"},{"enum":["wall_oss"],"title":"Wall-OSS c3.0","description":""}]}`, `[{"value":"pi05","label":"Pi0.5 (Recommended)","description":"Latest stable checkpoint"},{"value":"wall_oss","label":"Wall-OSS c3.0"}]`, false},
+		{"anyOf singleton enums", `{"anyOf":[{"enum":["local"],"title":"Local"},{"const":"remote"}]}`, `[{"value":"local","label":"Local"},{"value":"remote","label":"remote"}]`, false},
+		{"enumNames and fallback", `{"enum":["a","b","c"],"enumNames":["Alpha",""]}`, `[{"value":"a","label":"Alpha"},{"value":"b","label":"b"},{"value":"c","label":"c"}]`, false},
+		{"typed choices", `{"oneOf":[{"const":false,"title":"No"},{"const":0},{"enum":[1],"title":"One"}]}`, `[{"value":false,"label":"No"},{"value":0,"label":"0"},{"value":1,"label":"One"}]`, false},
+		{"array anyOf", `{"type":"array","items":{"anyOf":[{"const":"clear","title":"Workspace clear","description":"Safe"},{"const":"home","title":"Home before start"}]}}`, `[{"value":"clear","label":"Workspace clear","description":"Safe"},{"value":"home","label":"Home before start"}]`, true},
+		{"array oneOf", `{"type":"array","items":{"oneOf":[{"enum":["a"],"title":"Alpha"},{"const":"b"}]}}`, `[{"value":"a","label":"Alpha"},{"value":"b","label":"b"}]`, true},
+		{"array enumNames", `{"type":"array","items":{"enum":["a","b"],"enumNames":["Alpha","Beta"]}}`, `[{"value":"a","label":"Alpha"},{"value":"b","label":"Beta"}]`, true},
+		{"skip non-choice branches", `{"oneOf":[{"type":"string"},{"enum":["a","b"]}],"enum":["fallback"]}`, `[{"value":"fallback","label":"fallback"}]`, false},
+		{"free text", `{"type":"string"}`, `[]`, false},
+		{"array without choices", `{"type":"array","items":{"type":"string"}}`, `[]`, true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			var property map[string]any
+			var want []map[string]any
+			if err := json.Unmarshal([]byte(test.property), &property); err != nil {
+				t.Fatal(err)
+			}
+			if err := json.Unmarshal([]byte(test.options), &want); err != nil {
+				t.Fatal(err)
+			}
+			options, multiSelect := antigravityPropertyOptions(property)
+			if !reflect.DeepEqual(options, want) || multiSelect != test.multiSelect {
+				t.Fatalf("options = %#v, multiSelect = %v; want %#v, %v", options, multiSelect, want, test.multiSelect)
+			}
+		})
+	}
+}
+
+func TestAntigravityQuestionNaturalOrder(t *testing.T) {
+	properties := map[string]any{}
+	for _, key := range []string{"q10", "q2_other", "q1_other", "foo_more", "foo_other", "q2", "q1", "foo", "q99999999999999999999", "q100000000000000000000", "q01"} {
+		properties[key] = map[string]any{"type": "string"}
+	}
+	want := []string{"foo", "foo_other", "foo_more", "q1", "q1_other", "q01", "q2", "q2_other", "q10", "q99999999999999999999", "q100000000000000000000"}
+	if got := antigravityQuestionKeys(properties); !reflect.DeepEqual(got, want) {
+		t.Fatalf("natural question order = %v; want %v", got, want)
+	}
+}
+
+func TestAntigravityRichQuestionMetadata(t *testing.T) {
+	session := newSession(newUUID(), "Questions", "antigravity-structured", ToolInfo{Key: "antigravity"}, t.TempDir())
+	defer session.cancel()
+	p := NewAntigravityProvider(session, nil)
+	p.nativeID, p.turnID = "native", "turn"
+	var schema map[string]any
+	if err := json.Unmarshal([]byte(`{"type":"object","properties":{"q10":{"type":"integer","description":"Number of attempts","minimum":0,"maximum":10,"default":3},"q2":{"type":"array","title":"Safety checks","description":"Select all that apply","items":{"enum":["clear","home"],"enumNames":["Workspace clear","Home before start"]},"minItems":1,"maxItems":2,"default":["clear"]},"q1_other":{"type":"string","title":"Other"},"q1":{"type":"string","title":"Model","description":"Select a model","oneOf":[{"const":"pi05","title":"Pi0.5","description":"Stable"}]},"q20":{"type":"string"}},"required":["q1","q2"]}`), &schema); err != nil {
+		t.Fatal(err)
+	}
+	p.serverRequestLocked("question-rpc", "elicitation/create", map[string]any{"sessionId": "native", "requestedSchema": schema, "message": "Choose settings"}, p.generation)
+	var questions []map[string]any
+	for _, message := range antigravityMessages(p) {
+		if message["kind"] == "question" {
+			questions, _ = message["questions"].([]map[string]any)
+		}
+	}
+	ids := []string{}
+	for _, question := range questions {
+		ids = append(ids, stringValue(question["id"]))
+		for _, field := range []string{"title", "description", "options", "type", "multiSelect", "required", "default"} {
+			if _, ok := question[field]; !ok {
+				t.Fatalf("question missing %s: %#v", field, question)
+			}
+		}
+	}
+	if !reflect.DeepEqual(ids, []string{"q1", "q1_other", "q2", "q10", "q20"}) {
+		t.Fatalf("published questions have wrong order: %v", ids)
+	}
+	if questions[0]["question"] != "Model" || questions[0]["title"] != "Model" || questions[0]["description"] != "Select a model" || questions[0]["required"] != true || questions[0]["multiSelect"] != false {
+		t.Fatalf("single-select metadata: %#v", questions[0])
+	}
+	if questions[1]["required"] != false || questions[2]["multiSelect"] != true || questions[2]["minItems"] != float64(1) || questions[2]["maxItems"] != float64(2) || !reflect.DeepEqual(questions[2]["default"], []any{"clear"}) {
+		t.Fatalf("optional or multi-select metadata: %#v", questions)
+	}
+	if questions[3]["question"] != "Number of attempts" || questions[3]["minimum"] != float64(0) || questions[3]["maximum"] != float64(10) || questions[3]["default"] != float64(3) || questions[4]["question"] != "q20" {
+		t.Fatalf("constraints or prompt fallbacks: %#v", questions)
+	}
+}
+
+func TestAntigravityRichFormAnswers(t *testing.T) {
+	const single = `{"type":"string","oneOf":[{"const":"pi05","title":"Pi0.5"},{"const":"wall_oss","title":"Wall-OSS"}]}`
+	const multiple = `{"type":"array","items":{"anyOf":[{"const":"clear","title":"Workspace clear"},{"const":"home","title":"Home before start"}]}}`
+	for _, test := range []struct {
+		name, property string
+		answer, want   any
+		required, omit bool
+		err            string
+	}{
+		{name: "single oneOf", property: single, answer: "pi05", want: "pi05"},
+		{name: "single anyOf singleton enum", property: `{"type":"string","anyOf":[{"enum":["a"],"title":"Alpha"}]}`, answer: "a", want: "a"},
+		{name: "enumNames submit value", property: `{"type":"string","enum":["a"],"enumNames":["Alpha"]}`, answer: "a", want: "a"},
+		{name: "label is not a value", property: single, answer: "Pi0.5", err: "invalid choice for value"},
+		{name: "invalid enum", property: `{"type":"string","enum":["a"]}`, answer: "b", err: "invalid choice for value"},
+		{name: "invalid anyOf", property: `{"type":"string","anyOf":[{"const":"a"}]}`, answer: "b", err: "invalid choice for value"},
+		{name: "optional blank choice", property: single, answer: "", omit: true},
+		{name: "required blank choice", property: single, answer: "", required: true, err: "answer required for value"},
+		{name: "required free text remains compatible", property: `{"type":"string"}`, answer: "", required: true, want: ""},
+		{name: "optional blank boolean", property: `{"type":"boolean"}`, answer: "", omit: true},
+		{name: "optional blank number", property: `{"type":"number"}`, answer: "", omit: true},
+		{name: "boolean choices preserve false", property: `{"type":"boolean","oneOf":[{"const":false,"title":"No"}]}`, answer: "false", want: false},
+		{name: "boolean choice rejected", property: `{"type":"boolean","enum":[true]}`, answer: false, err: "invalid choice for value"},
+		{name: "integer choices preserve number", property: `{"type":"integer","oneOf":[{"const":2,"title":"Two"}]}`, answer: "2", want: float64(2)},
+		{name: "number choices preserve number", property: `{"type":"number","anyOf":[{"const":1.5}]}`, answer: "1.5", want: 1.5},
+		{name: "number choice rejected", property: `{"type":"number","enum":[1,2]}`, answer: "3", err: "invalid choice for value"},
+		{name: "number minimum", property: `{"type":"integer","minimum":2}`, answer: "1", err: "below its minimum"},
+		{name: "number maximum", property: `{"type":"number","maximum":2}`, answer: 3, err: "exceeds its maximum"},
+		{name: "fractional integer rejected", property: `{"type":"integer"}`, answer: 1.5, err: "must be integer"},
+		{name: "non-finite number rejected", property: `{"type":"number"}`, answer: "NaN", err: "must be number"},
+		{name: "array anyOf strings", property: multiple, answer: []string{"clear", "home"}, want: []any{"clear", "home"}},
+		{name: "array anyOf values", property: multiple, answer: []any{"home"}, want: []any{"home"}},
+		{name: "supervisor single choice wraps", property: multiple, answer: "clear", want: []any{"clear"}},
+		{name: "array oneOf", property: `{"type":"array","items":{"oneOf":[{"enum":["a"]},{"const":"b"}]}}`, answer: []any{"a", "b"}, want: []any{"a", "b"}},
+		{name: "array enum", property: `{"type":"array","items":{"enum":["a","b"],"enumNames":["Alpha","Beta"]}}`, answer: []string{"b"}, want: []any{"b"}},
+		{name: "invalid array choice", property: multiple, answer: []any{"clear", "other"}, err: "invalid choice for value"},
+		{name: "invalid array enum choice", property: `{"type":"array","items":{"enum":["a"]}}`, answer: []any{"b"}, err: "invalid choice for value"},
+		{name: "array cannot submit label", property: multiple, answer: []any{"Workspace clear"}, err: "invalid choice for value"},
+		{name: "array type rejected", property: multiple, answer: true, err: "must be an array"},
+		{name: "array preserves value types", property: `{"type":"array","items":{"enum":[true,1,"a"]}}`, answer: []any{true, float64(1), "a"}, want: []any{true, float64(1), "a"}},
+		{name: "array does not confuse string and boolean", property: `{"type":"array","items":{"enum":[true]}}`, answer: []any{"true"}, err: "invalid choice for value"},
+		{name: "typed numeric array", property: `{"type":"array","items":{"type":"integer","enum":[1,2]}}`, answer: []any{1, 2}, want: []any{float64(1), float64(2)}},
+		{name: "typed array item rejected", property: `{"type":"array","items":{"type":"string"}}`, answer: []any{1}, err: "must be text"},
+		{name: "optional empty array", property: multiple, answer: []any{}, omit: true},
+		{name: "optional empty string slice", property: multiple, answer: []string{}, omit: true},
+		{name: "optional empty string for array", property: multiple, answer: "", omit: true},
+		{name: "required empty array", property: multiple, answer: []any{}, required: true, err: "answer required for value"},
+		{name: "required empty string for array", property: multiple, answer: "", required: true, err: "answer required for value"},
+		{name: "array minimum", property: `{"type":"array","items":{"enum":["a","b"]},"minItems":2}`, answer: []any{"a"}, err: "fewer than minItems"},
+		{name: "array maximum", property: `{"type":"array","items":{"enum":["a","b"]},"maxItems":1}`, answer: []any{"a", "b"}, err: "more than maxItems"},
+		{name: "array within bounds", property: `{"type":"array","items":{"enum":["a","b"]},"minItems":2,"maxItems":2}`, answer: []any{"a", "b"}, want: []any{"a", "b"}},
+		{name: "empty optional array with minItems omitted", property: `{"type":"array","minItems":1}`, answer: []any{}, omit: true},
+		{name: "wrapped scalar stays compatible", property: single, answer: map[string]any{"answers": []string{"pi05"}}, want: "pi05"},
+		{name: "wrapped array preserves all selections", property: multiple, answer: map[string]any{"answers": []string{"clear", "home"}}, want: []any{"clear", "home"}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			var property map[string]any
+			if err := json.Unmarshal([]byte(test.property), &property); err != nil {
+				t.Fatal(err)
+			}
+			schema := map[string]any{"type": "object", "properties": map[string]any{"value": property}}
+			if test.required {
+				schema["required"] = []string{"value"}
+			}
+			content, err := antigravityFormAnswers(schema, map[string]any{"value": test.answer})
+			if test.err != "" {
+				if err == nil || !strings.Contains(err.Error(), test.err) {
+					t.Fatalf("expected error %q; got %v, content %#v", test.err, err, content)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			got, exists := content["value"]
+			if exists == test.omit || (!test.omit && !reflect.DeepEqual(got, test.want)) {
+				t.Fatalf("content = %#v; want value %#v, omitted %v", content, test.want, test.omit)
+			}
+		})
+	}
+}
+
+func TestAntigravityFormOptionalOtherAndDefaults(t *testing.T) {
+	var schema map[string]any
+	if err := json.Unmarshal([]byte(`{"type":"object","properties":{"q1":{"type":"string","oneOf":[{"const":"pi05"}]},"q1_other":{"type":"string"},"q2":{"type":"array","items":{"enum":["clear","home"]}},"count":{"type":"integer","default":3},"enabled":{"type":"boolean","default":false},"checks":{"type":"array","items":{"enum":["clear","home"]},"default":["home"]}}}`), &schema); err != nil {
+		t.Fatal(err)
+	}
+	content, err := antigravityFormAnswers(schema, map[string]any{"q1": "", "q1_other": "A custom checkpoint", "q2": []any{}})
+	want := map[string]any{"q1_other": "A custom checkpoint", "count": float64(3), "enabled": false, "checks": []any{"home"}}
+	if err != nil || !reflect.DeepEqual(content, want) {
+		t.Fatalf("optional choice/Other/defaults = %#v, %v; want %#v", content, err, want)
+	}
+	if _, err := antigravityFormAnswers(schema, map[string]any{"unknown": "answer"}); err == nil || !strings.Contains(err.Error(), "unknown question field") {
+		t.Fatalf("unknown answer accepted: %v", err)
+	}
+	schema["required"] = []string{"q1"}
+	if _, err := antigravityFormAnswers(schema, map[string]any{"q1_other": "A custom checkpoint"}); err == nil || err.Error() != "answer required for q1" {
+		t.Fatalf("Other bypassed required main field: %v", err)
+	}
+}
+
+func TestAntigravityRichFormFixture(t *testing.T) {
+	for _, supervisor := range []bool{false, true} {
+		name := "browser typed selections"
+		if supervisor {
+			name = "supervisor single selection"
+		}
+		t.Run(name, func(t *testing.T) {
+			p := antigravityFixture(t)
+			antigravitySend(t, p, "agy-question-rich")
+			var id string
+			antigravityWait(t, time.Second, func() bool {
+				p.mu.Lock()
+				defer p.mu.Unlock()
+				for key := range p.questions {
+					id = key
+				}
+				return id != ""
+			})
+			var question map[string]any
+			for _, message := range antigravityMessages(p) {
+				if message["id"] == id {
+					question = message
+				}
+			}
+			questions, _ := question["questions"].([]map[string]any)
+			if question["text"] != "The agent has 2 questions." || len(questions) != 4 || questions[0]["id"] != "q1" || questions[1]["id"] != "q1_other" || questions[2]["id"] != "q2" || questions[3]["id"] != "q2_other" || questions[2]["multiSelect"] != true {
+				t.Fatalf("rich fixture did not publish the question contract: %#v", question)
+			}
+			if err := p.RespondUserInput(context.Background(), id, map[string]any{"answers": map[string]any{"q1": "missing"}}); err == nil {
+				t.Fatal("fixture accepted an invalid rich choice")
+			}
+			var err error
+			want := map[string]any{"q1": "pi05", "q2": []any{"workspace_clear", "home_zero"}}
+			if supervisor {
+				want = map[string]any{"q1_other": "Custom model", "q2": []any{"workspace_clear"}}
+				err = p.AnswerUserInput(context.Background(), id, "rich-answer", map[string]string{"q1": "", "q1_other": "Custom model", "q2": "workspace_clear"}, nil)
+			} else {
+				err = p.RespondUserInput(context.Background(), id, map[string]any{"clientMessageId": "rich-answer", "answers": map[string]any{"q1": "pi05", "q1_other": "", "q2": []string{"workspace_clear", "home_zero"}, "q2_other": ""}})
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			antigravityWait(t, 2*time.Second, func() bool { return antigravityIdle(p) })
+			var nativeReply map[string]any
+			for _, message := range antigravityMessages(p) {
+				if message["id"] == id && (message["questionStatus"] != "answered" || !reflect.DeepEqual(message["answers"], want)) {
+					t.Fatalf("typed answers not retained: %#v", message)
+				}
+				if message["kind"] == "assistant" {
+					if text := stringValue(message["text"]); strings.HasPrefix(text, "AGY question answered: ") {
+						if err := json.Unmarshal([]byte(strings.TrimPrefix(text, "AGY question answered: ")), &nativeReply); err != nil {
+							t.Fatal(err)
+						}
+					}
+				}
+			}
+			if nativeReply["action"] != "accept" || !reflect.DeepEqual(nativeReply["content"], want) {
+				t.Fatalf("native response lost answer types: %#v; want %#v", nativeReply, want)
+			}
+		})
 	}
 }
 func TestAntigravityDeferredToolsAndDaemonLifecycle(t *testing.T) {
