@@ -10,6 +10,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.19.4] - 2026-12-20
+
+### Changed
+
+- Upgrade Antigravity (`agy`) question reply cards with clickable single-select (radio) and multi-select (checkbox) option cards, `(Recommended)` badge pills, grouped compact single-line `Other answer (optional)` inputs, draft preservation across re-renders, inline validation, `Cmd/Ctrl + Enter` submission, and compact answered/cancelled summaries.
+- Size user message bubbles in Codex/Antigravity conversations to fit short content cleanly (`width: fit-content; max-width: 92%`) instead of stretching across the full row.
+
+### Fixed
+
+- Parse full JSON Schema / MCP Elicitation question definitions in Antigravity (`oneOf`, `anyOf`, `enumNames`, `type: "array"` multi-select `items`, natural numeric key ordering, `required`, and `description`) and support typed multi-select array validation and optional empty field omission during submission.
+
 ## [2.19.3] - 2026-12-15
 
 ### Changed
