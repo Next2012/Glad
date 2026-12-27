@@ -10,6 +10,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.20.0] - 2026-12-27
+
+### Added
+
+- Add VS Code-style full-history search for both single sessions (Claude, Codex, Antigravity) and group chats via topbar search buttons (without hijacking browser shortcuts).
+- Add read-only backend search and turn-detail endpoints (`/api/sessions/{id}/search`, `/api/sessions/{id}/search-turn`, `/api/rooms/{id}/search`, `/api/rooms/{id}/search-detail`) that search all top-level user prompts and official replies across full history beyond pagination and deferred previews.
+- Display search matches as row-by-row preview cards with highlighted snippets, match counts, Match Case (`Aa`), role (`All` / `Questions` / `Replies`), and group member filters, with inline click-to-expand full Markdown prompt and reply details plus copy buttons.
+
 ## [2.19.4] - 2026-12-20
 
 ### Changed
