@@ -161,6 +161,7 @@ func (server *Server) Run(ctx context.Context) error {
 }
 
 func (server *Server) registerRoutes(mux *http.ServeMux) {
+	server.registerConversationSearchRoutes(mux)
 	server.registerAuthRoutes(mux)
 	server.registerRoomShareRoutes(mux)
 	mux.HandleFunc("GET /api/config", func(writer http.ResponseWriter, request *http.Request) {
